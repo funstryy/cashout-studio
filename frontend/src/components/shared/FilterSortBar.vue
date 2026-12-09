@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import DawButton from './daw/DawButton.vue'
 import type { DatePreset, SortOrder } from '../../composables/useDateFilterSort'
 
 const { t } = useI18n()
@@ -31,60 +32,46 @@ const PRESETS: { value: DatePreset; labelKey: string }[] = [
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-panel-2/50 px-3 py-2 text-xs">
-    <div class="flex items-center gap-1 rounded-md bg-panel-2 p-0.5">
-      <button
-        type="button"
-        class="rounded px-2 py-1"
-        :class="sortOrder === 'newest' ? 'accent-gradient text-white' : 'text-text-dim'"
-        @click="emit('update:sortOrder', 'newest')"
-      >
+  <div class="card flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-xs">
+    <div class="flex items-center gap-1">
+      <DawButton :active="sortOrder === 'newest'" @click="emit('update:sortOrder', 'newest')">
         {{ t('filterSort.newest') }}
-      </button>
-      <button
-        type="button"
-        class="rounded px-2 py-1"
-        :class="sortOrder === 'oldest' ? 'accent-gradient text-white' : 'text-text-dim'"
-        @click="emit('update:sortOrder', 'oldest')"
-      >
+      </DawButton>
+      <DawButton :active="sortOrder === 'oldest'" @click="emit('update:sortOrder', 'oldest')">
         {{ t('filterSort.oldest') }}
-      </button>
+      </DawButton>
     </div>
 
     <div class="flex items-center gap-1.5">
       <input
         type="date"
         :value="dateFrom"
-        class="rounded-md border border-border bg-panel-2 px-1.5 py-1 text-text"
+        class="well px-1.5 py-1 text-text"
         @change="emit('update:dateFrom', ($event.target as HTMLInputElement).value)"
       />
       <span class="text-text-dim">–</span>
       <input
         type="date"
         :value="dateTo"
-        class="rounded-md border border-border bg-panel-2 px-1.5 py-1 text-text"
+        class="well px-1.5 py-1 text-text"
         @change="emit('update:dateTo', ($event.target as HTMLInputElement).value)"
       />
     </div>
 
     <div class="flex items-center gap-1">
-      <button
+      <DawButton
         v-for="p in PRESETS"
         :key="p.value"
-        type="button"
-        class="rounded-full border px-2 py-1 transition-colors"
-        :class="activePreset === p.value
-          ? 'border-accent1 bg-accent1/10 text-accent1'
-          : 'border-border text-text-dim hover:border-accent1/60 hover:text-text'"
+        :active="activePreset === p.value"
         @click="emit('preset', p.value)"
       >
         {{ t(p.labelKey) }}
-      </button>
+      </DawButton>
     </div>
 
     <div class="ml-auto flex items-center gap-2 text-text-dim">
       <span>{{ isFiltered ? t('filterSort.shownOf', { shown: visibleCount, total: totalCount }) : t('filterSort.total', { total: totalCount }) }}</span>
-      <button v-if="isFiltered" type="button" class="text-accent1 hover:underline" @click="emit('reset')">{{ t('filterSort.reset') }}</button>
+      <DawButton v-if="isFiltered" variant="ghost" class="text-accent1" @click="emit('reset')">{{ t('filterSort.reset') }}</DawButton>
     </div>
   </div>
 </template>
