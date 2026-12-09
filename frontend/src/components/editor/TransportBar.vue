@@ -14,6 +14,7 @@
  */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import DawButton from '../shared/daw/DawButton.vue'
 
 const props = defineProps<{
   playing: boolean
@@ -141,37 +142,18 @@ const clock = computed(() => {
 
     <!-- Toggles -->
     <div class="flex items-center gap-1">
-      <button
-        type="button"
-        class="key px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider"
-        :class="loopEnabled ? 'key-on' : ''"
-        style="--key-accent: var(--color-accent2)"
+      <DawButton
+        accent="var(--color-accent2)"
+        :active="loopEnabled"
         @click="emit('toggleLoop')"
-      >{{ t('editor.loop') }}</button>
-      <button
-        type="button"
-        class="key px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider"
-        :class="metronome ? 'key-on' : ''"
-        @click="emit('toggleMetronome')"
-      >{{ t('editor.click') }}</button>
+      >{{ t('editor.loop') }}</DawButton>
+      <DawButton :active="metronome" @click="emit('toggleMetronome')">{{ t('editor.click') }}</DawButton>
     </div>
 
     <!-- History -->
     <div class="flex items-center gap-0.5">
-      <button
-        type="button"
-        class="key px-2 py-1.5 text-[11px]"
-        :disabled="!canUndo"
-        :title="t('editor.undo')"
-        @click="emit('undo')"
-      >↶</button>
-      <button
-        type="button"
-        class="key px-2 py-1.5 text-[11px]"
-        :disabled="!canRedo"
-        :title="t('editor.redo')"
-        @click="emit('redo')"
-      >↷</button>
+      <DawButton :disabled="!canUndo" :title="t('editor.undo')" @click="emit('undo')">↶</DawButton>
+      <DawButton :disabled="!canRedo" :title="t('editor.redo')" @click="emit('redo')">↷</DawButton>
     </div>
 
     <!-- Session -->
@@ -200,15 +182,13 @@ const clock = computed(() => {
         class="well w-40 px-2 py-1.5 text-xs text-text outline-none focus:text-text"
         @input="emit('update:projectName', ($event.target as HTMLInputElement).value)"
       />
-      <button
-        type="button"
-        class="key px-3 py-1.5 text-xs font-medium"
-        :class="dirty ? 'key-on' : ''"
+      <DawButton
+        :active="dirty"
         :disabled="saving"
         @click="emit('save')"
       >
         {{ saving ? t('editor.saving') : dirty ? t('common.save') : t('editor.saved') }}
-      </button>
+      </DawButton>
     </div>
   </div>
 </template>
