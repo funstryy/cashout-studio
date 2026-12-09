@@ -108,6 +108,7 @@ if(CASHOUT_ENGINE_VST3)
         smtg_add_vst3plugin(cashout_mini_test
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/mini_plugin.cpp"
             "${VST3_SDK_DIR}/public.sdk/source/main/dllmain.cpp"
+            "${VST3_SDK_DIR}/public.sdk/source/vst/vstsinglecomponenteffect.cpp"
         )
         target_include_directories(cashout_mini_test PRIVATE "${VST3_SDK_DIR}")
         target_link_libraries(cashout_mini_test PRIVATE sdk base pluginterfaces)

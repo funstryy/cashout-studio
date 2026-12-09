@@ -62,12 +62,31 @@ cmake -S engine -B engine/build-vst3 -DCASHOUT_BUILD_VST3_TEST_PLUGIN=ON
 cmake --build engine/build-vst3 --target cashout_mini_test
 ```
 
-Current status: the target configures but does not build yet. The VST3 SDK's
-own `sdk` library fails to compile under MinGW in
-`public.sdk/source/vst/utility/alignedalloc.h:59`, which uses
-`std::aligned_alloc` - absent from MinGW's standard library (the SDK only
-special-cases `_MSC_VER`). Precise blocker; a documented SDK patch or a
-different allocator shim is the next step, not a host change.
+Current status: **the experiment has run.**
+
+- The SDK needed one MinGW fix: `std::aligned_alloc` is not in MinGW's
+  standard library (only MSVC is special-cased). `scripts/patch_vst3sdk.ps1`
+  extends the SDK's existing `_aligned_malloc`/`_aligned_free` branches to
+  `__MINGW32__`. It is a documented, repeatable patch of a dependency.
+- `cashout_mini_test` compiles and links. The SDK's bundle-packaging step
+  fails afterwards (it tries to `LoadLibrary` the bundle directory), but the
+  module itself is produced at `build-vst3/VST3/cashout_mini_test.vst3`.
+- Loading that module in the engine:
+
+```
+plugin: {'ok': True, 'name': 'Cashout Mini Test', 'parameters': 1, 'controllerParameters': 1}
+parameters: 1 from Cashout Mini Test
+  [ 0] id=0  Gain = 1.000
+PASS: parameter 'Gain' (id 0) changed the rendered RMS 0.16522 -> 0.21551 (23.3%)
+```
+
+**Conclusion:** Cashout's host-side parameter map and automation delivery are
+correct. A plugin built by this toolchain is enumerated and automated
+successfully. The zero-parameter result with the four commercial plugins is
+therefore at the MSVC/MinGW plugin boundary (or their own initialization
+requirements), not a bug in Cashout's provider setup. Further commercial-plugin
+support would require investigating that ABI boundary; it is documented, not
+fixed.
 
 The option is OFF by default, so the product build is unaffected.
 
