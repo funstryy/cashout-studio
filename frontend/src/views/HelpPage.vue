@@ -16,6 +16,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageFrame from '../components/shared/PageFrame.vue'
+import DawPanel from '../components/shared/daw/DawPanel.vue'
+import DawButton from '../components/shared/daw/DawButton.vue'
 
 const { t, tm, rt } = useI18n()
 
@@ -97,21 +99,15 @@ function toggle(section: string, q: string) {
     </template>
 
     <div class="max-w-4xl space-y-2">
-      <section v-for="section in filtered" :key="section.name" class="card">
-        <header class="rack-strip px-2.5 py-1.5">
-          <h2 class="engraved text-[10px] font-semibold uppercase text-accent2">
-            {{ section.name }}
-          </h2>
-        </header>
-
+      <DawPanel v-for="section in filtered" :key="section.name" :title="section.name" accent="var(--color-accent2)">
         <div
           v-for="item in section.items"
           :key="item.q"
           class="border-b border-black/60 last:border-0"
         >
-          <button
-            type="button"
-            class="flex w-full items-baseline gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-accent1/10"
+          <DawButton
+            variant="ghost"
+            class="w-full items-baseline justify-start gap-2 rounded-none py-1.5 text-left"
             @click="toggle(section.name, item.q)"
           >
             <span
@@ -119,13 +115,13 @@ function toggle(section: string, q: string) {
               :style="{ transform: isOpen(section.name, item.q) ? 'none' : 'rotate(-90deg)' }"
             >▼</span>
             <span class="text-[12px] font-medium text-text">{{ item.q }}</span>
-          </button>
+          </DawButton>
           <p
             v-if="isOpen(section.name, item.q)"
             class="px-2.5 pb-2.5 pl-[26px] text-[12px] leading-relaxed text-text-dim"
           >{{ item.a }}</p>
         </div>
-      </section>
+      </DawPanel>
 
       <p v-if="!filtered.length" class="card p-3 text-[12px] text-text-dim">
         {{ t('faq.noResults') }}
