@@ -40,6 +40,11 @@ struct VstInsert::Impl {
     IPtr<IAudioProcessor> processor;
     IPtr<IEditController> controller;
 
+    // Index -> stable VST3 ParamID, filled once after the controller is
+    // connected. Automation addresses parameters by index; the plugin is
+    // always addressed by ID.
+    std::vector<ParamID> parameterIds;
+
     std::string name{"plugin"};
     int channels{2};
     double sampleRate{48000.0};
@@ -201,6 +206,19 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
 
         impl.allocate();
         if (!impl.activate(error)) return nullptr;
+
+        // The parameter map: index -> stable ParamID. Built once, on the
+        // control thread, from the controller that is now connected.
+        if (impl.controller) {
+            const int32 count = impl.controller->getParameterCount();
+            impl.parameterIds.reserve(static_cast<std::size_t>(count));
+            for (int32 i = 0; i < count; ++i) {
+                ParameterInfo info{};
+                if (impl.controller->getParameterInfo(i, info) == kResultOk) {
+                    impl.parameterIds.push_back(info.id);
+                }
+            }
+        }
         error.clear();
         return insert;
     }
@@ -226,8 +244,7 @@ int VstInsert::latencySamples() const {
     return impl_->processor ? static_cast<int>(impl_->processor->getLatencySamples()) : 0;
 }
 
-void VstInsert::setParameter(std::uint32_t id, double normalised) {
-    auto& impl = *impl_;
+void VstInsert::setParameter(std::uint32_t id, double normalised) {    auto& impl = *impl_;
     // First free slot wins. Dropping a move when 64 are already queued for
     // one block is the right failure: the next block takes it, and a human
     // hand cannot tell.
@@ -247,8 +264,62 @@ void VstInsert::setParameter(std::uint32_t id, double normalised) {
     }
 }
 
-void VstInsert::process(float* const* channels, int channelCount, std::uint32_t frames) {
+void VstInsert::setParameter(int index, float value) {
     auto& impl = *impl_;
+    if (index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return;
+    setParameter(static_cast<std::uint32_t>(impl.parameterIds[static_cast<std::size_t>(index)]),
+                 static_cast<double>(value));
+}
+
+int VstInsert::parameterCount() const {
+    return static_cast<int>(impl_->parameterIds.size());
+}
+
+std::uint32_t VstInsert::parameterId(int index) const {
+    auto& impl = *impl_;
+    if (index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return 0;
+    return static_cast<std::uint32_t>(impl.parameterIds[static_cast<std::size_t>(index)]);
+}
+
+std::string VstInsert::parameterName(int index) const {
+    auto& impl = *impl_;
+    if (!impl.controller || index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return {};
+    const ParamID wanted = impl.parameterIds[static_cast<std::size_t>(index)];
+    for (int32 i = 0; i < impl.controller->getParameterCount(); ++i) {
+        ParameterInfo info{};
+        if (impl.controller->getParameterInfo(i, info) != kResultOk) continue;
+        if (info.id == wanted) {
+            // Parameter titles are UTF-16 (String128). Convert the BMP
+            // directly: pulling the SDK's String class into this file would
+            // mean another header for one line.
+            std::string utf8;
+            const auto* text = reinterpret_cast<const char16_t*>(info.title);
+            for (int k = 0; k < 128 && text[k] != 0; ++k) {
+                const std::uint32_t code = text[k];
+                if (code < 0x80) {
+                    utf8.push_back(static_cast<char>(code));
+                } else if (code < 0x800) {
+                    utf8.push_back(static_cast<char>(0xC0 | (code >> 6)));
+                    utf8.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+                } else {
+                    utf8.push_back(static_cast<char>(0xE0 | (code >> 12)));
+                    utf8.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
+                    utf8.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+                }
+            }
+            return utf8;
+        }
+    }
+    return {};
+}
+
+float VstInsert::parameterValue(int index) const {
+    auto& impl = *impl_;
+    if (!impl.controller || index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return 0.0f;
+    return static_cast<float>(impl.controller->getParamNormalized(impl.parameterIds[static_cast<std::size_t>(index)]));
+}
+
+void VstInsert::process(float* const* channels, int channelCount, std::uint32_t frames) {    auto& impl = *impl_;
     if (!impl.active || impl.processor == nullptr) return;
     if (frames > impl.maxFrames) frames = impl.maxFrames;
 

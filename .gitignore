@@ -56,3 +56,4 @@ external/vst3sdk/
 /*.mp3
 /*.wav
 /*.flac
+engine/build-vst3/

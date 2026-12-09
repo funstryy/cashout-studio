@@ -32,6 +32,18 @@ public:
     void reset(double sampleRate, std::uint32_t maxFrames) override;
     const char* name() const override;
 
+    // Cashout's automation addresses insert parameters by index; this maps
+    // the index onto the plugin's stable VST3 ParamID and delivers the value
+    // through the same change queue as setParameter(id, ...).
+    void setParameter(int index, float value) override;
+
+    // ── parameter discovery (control thread) ──
+    int parameterCount() const;
+    /** The stable VST3 identity of a parameter, 0-based index. */
+    std::uint32_t parameterId(int index) const;
+    std::string parameterName(int index) const;
+    float parameterValue(int index) const;
+
     // Samples of delay the plugin introduces. A lookahead compressor or any
     // pitch corrector reports one here, and a mixer that ignores it puts
     // that track late against the rest of the song.

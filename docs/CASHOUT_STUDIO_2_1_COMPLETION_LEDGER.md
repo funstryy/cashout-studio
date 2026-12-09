@@ -11,13 +11,13 @@ COMPLETE.
 | Polyphonic synthesizer | AUTOMATED TESTED | `engine/src/instrument.*` | waveform difference, ADSR, polyphony | 7ee5134 |
 | Native effects (9) | AUTOMATED TESTED | `engine/src/effects.*` | filter, EQ, compressor, limiter, reverb, delay, order, bypass | 7ee5134 |
 | Mixer inserts / parameters / bypass | AUTOMATED TESTED | `engine/src/mixer.*` | engine tests | 7ee5134 |
-| Mixer routing / sends / sidechain | NOT STARTED | - | - | - |
+| Mixer routing / sends / sidechain | Mixer routing and sends: AUTOMATED TESTED; sidechain: NOT STARTED | `engine/src/mixer.*`, `main.cpp` | routing/aux tests (64 engine assertions) | 08ad5ca |
 | Automation engine | AUTOMATED TESTED | `engine/src/automation.h`, `mixer.*` | interpolation, bounds, loop, rendered-audio filter sweep | 7bcc307 |
 | Automation editor UI | IMPLEMENTED | `frontend/src/components/editor/AutomationEditor.vue`, `audio/automationModel.ts` | Vitest 8; `vue-tsc`; not run in the desktop app this session | 14d83aa |
 | Native MIDI input (WinMM) | IMPLEMENTED, hardware not verified | `engine/src/midi_input.*`, `main.cpp` | parse/queue/overflow/live routing/bend/mod/panic (engine tests); deterministic TCP test recorded a note (key 64, 0.501 s, 110/127) | 87440f0 |
 | MIDI recording into patterns | IMPLEMENTED | engine `midiTake` + rack UI | engine take verified; UI compiles | 87440f0 |
 | Pitch bend / mod wheel DSP | AUTOMATED TESTED | `instrument.*`, `sequencer.*` | engine tests | 87440f0 |
-| VST3 parameter automation | NOT STARTED | `engine/src/vst_insert.*` | blocked: SDK absent, no parameter map | - |
+| VST3 parameter automation | IMPLEMENTED (SDK integrated + parameter map); plugin verification pending | `engine/src/vst_insert.*`, `docs/VST3_PARAMETER_AUTOMATION.md` | VST3-enabled engine builds against SDK 3.8.1 | (this commit) |
 | Instrument presets | NOT STARTED | - | - | - |
 | Audio recording / monitoring | IN PROGRESS (mic take only) | `useVoiceRecorder.ts`, engine capture | - | - |
 | Project schema / migrations | AUTOMATED TESTED | `frontend/src/audio/projectSchema.ts` | 7 Vitest | 7bcc307 |
