@@ -3,17 +3,18 @@
 Cashout Studio is distributed under the GNU Affero General Public License
 v3.0 (`LICENSE`). Components remain under their own licenses, listed here.
 
-## LYNX-SHARE (reference only)
+## LYNX-SHARE (reused source: FLP reader)
 
 - Project: LYNX-SHARE, https://github.com/Ka1-S/LYNX-SHARE
 - License: GNU Affero General Public License v3.0
-- LYNX-SHARE is used as an **architectural and functional reference**. No
-  LYNX source code is compiled into or shipped with Cashout Studio, and no
-  LYNX binary is required at build time or run time. LYNX-SHARE is an
-  independent project; its authors do not endorse Cashout Studio.
+- Reused: `src/flp/Flp.cpp`, `Flp.h`, `FlpWrite.cpp`, `FlpWrite.h`, unmodified,
+  in `engine/third_party/lynx_flp/`. They depend only on the C++ standard
+  library. Details in `docs/SOURCE_PROVENANCE.md`.
+- LYNX-SHARE is an independent project; its authors do not endorse Cashout
+  Studio.
 
 Cashout Studio is distributed under the GNU Affero General Public License
-v3.0 (`LICENSE`), the same license family as the reference project.
+v3.0 (`LICENSE`), the same license family as the reused source.
 
 ## Cashout Studio's own dependencies
 

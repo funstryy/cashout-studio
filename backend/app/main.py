@@ -12,6 +12,7 @@ from .api.routes_coproducer import router as coproducer_router
 from .api.routes_edition import router as edition_router
 from .api.routes_engine import router as engine_router
 from .api.routes_effects import router as effects_router
+from .api.routes_import import router as import_router
 from .api.routes_projects import router as projects_router
 from .api.routes_system import router as system_router
 from .api.routes_plugins import router as plugins_router
@@ -75,6 +76,7 @@ app.include_router(collab_router)
 app.include_router(engine_router)
 app.include_router(coproducer_router)
 app.include_router(effects_router)
+app.include_router(import_router)
 app.include_router(tracks_router)
 app.include_router(projects_router)
 app.include_router(plugins_router)

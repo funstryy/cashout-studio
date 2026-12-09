@@ -21,6 +21,26 @@ add_executable(cashout_engine
     src/json.cpp
 )
 
+# The FL Studio project reader is reused source from LYNX-SHARE
+# (third_party/lynx_flp, AGPL-3.0, unmodified). It is C++20 because its public
+# header uses std::span; keeping it in its own library lets the engine itself
+# stay C++17 and see only the plain C API in src/flp_import.h.
+add_library(cashout_flp STATIC
+    third_party/lynx_flp/flp/Flp.cpp
+    third_party/lynx_flp/flp/FlpWrite.cpp
+    src/flp_import.cpp
+)
+set_target_properties(cashout_flp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+target_include_directories(cashout_flp PUBLIC third_party/lynx_flp)
+
+target_link_libraries(cashout_engine PRIVATE cashout_flp)
+
+# Test-only fixture generator (writes a real .flp through the reused writer).
+# Never installed: the installer ships the engine executable only.
+add_executable(flp_fixture tests/flp_fixture.cpp)
+set_target_properties(flp_fixture PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+target_link_libraries(flp_fixture PRIVATE cashout_flp)
+
 target_include_directories(cashout_engine PRIVATE src)
 
 # avrt is MMCSS - the Pro Audio scheduling class. Without it the render

@@ -242,6 +242,11 @@ all behind the header's `⋯` button.
 - **VST3 plugins** run live in the signal path when the native engine owns
   the device, and are printed onto the track when playback is on the
   browser path, because native code cannot run inside the page.
+- **Open FL Studio projects**: the native engine carries the FLP reader reused
+  from LYNX-SHARE, and the backend turns the result into a Cashout project -
+  patterns become rack patterns, samples are copied into your library, and the
+  import report says what was approximated or left out. Your original `.flp`
+  is never modified.
 
 ---
 

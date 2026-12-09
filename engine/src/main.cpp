@@ -28,6 +28,7 @@
 
 #include "device.h"
 #include "json.h"
+#include "flp_import.h"
 #include "dsp.h"
 #include "mastering.h"
 #include "mixer.h"
@@ -240,6 +241,23 @@ std::string Engine::handle(const std::string& line) {
     };
 
     if (cmd == "ping") return reply(true);
+
+    if (cmd == "importFlp") {
+        // Reads an FL Studio project through the reused LYNX reader and writes
+        // a neutral JSON description. No audio device is needed, so this works
+        // even when the engine is running headless.
+        const std::string path = text("path");
+        const std::string out = text("out");
+        if (path.empty() || out.empty()) return reply(false, "importFlp needs path and out");
+
+        char error[512] = {0};
+        if (cashout_flp_export_json(path.c_str(), out.c_str(), error, sizeof error) != 0)
+            return reply(false, error[0] ? error : "could not read the FL Studio project");
+
+        json::Writer w;
+        w.openObject().field("ok", true).field("out", out).closeObject();
+        return w.str();
+    }
 
     if (cmd == "devices") {
         json::Writer w;

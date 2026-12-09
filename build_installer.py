@@ -35,7 +35,7 @@ BUILD_DIR = ROOT / "build" / "installer_payload"
 OUTPUT_DIR = ROOT / "build" / "installer"
 INSTALLER_SCRIPT = ROOT / "installer" / "cashout-studio.iss"
 LICENSE_FILE = ROOT / "LICENSE"
-VERSION = "0.1.0"
+VERSION = "2.0.0"
 
 YUE2_BUILD_DIR = "windows-vulkan-release"
 AUDIOCPP_DIR = ROOT / "external" / "audio.cpp"

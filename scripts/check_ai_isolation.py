@@ -91,7 +91,13 @@ def protected_paths() -> list[Path]:
     for name in PROTECTED_DIRS:
         directory = ROOT / name
         if directory.exists():
-            paths.update(p for p in directory.rglob("*") if p.is_file())
+            paths.update(
+                p for p in directory.rglob("*")
+                # Compiled bytecode is a build artifact, not source: it changes
+                # whenever the module is imported and says nothing about
+                # whether the AI implementation was edited.
+                if p.is_file() and p.suffix != ".pyc" and "__pycache__" not in p.parts
+            )
     return sorted(paths, key=lambda p: p.relative_to(ROOT).as_posix())
 
 

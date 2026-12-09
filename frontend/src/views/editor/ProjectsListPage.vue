@@ -19,6 +19,7 @@ import { useRouter } from 'vue-router'
 import * as projectsApi from '../../api/projects'
 import type { ProjectSummary } from '../../api/projects'
 import { parseInvite } from '../../api/collab'
+import { importFlp } from '../../api/importProject'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -28,6 +29,8 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const inviteCode = ref('')
 const inviteError = ref('')
+const flpInput = ref<HTMLInputElement | null>(null)
+const importingFlp = ref(false)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -60,6 +63,30 @@ function join(): void {
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(locale.value === 'ru' ? 'ru-RU' : 'en-US')
+}
+
+/**
+ * FL Studio project import.
+ *
+ * The parsing runs in Cashout's native engine (reused LYNX-SHARE FLP reader);
+ * the backend maps the result into a Cashout project and this just opens it.
+ * The source file is never modified.
+ */
+async function onFlpFile(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  importingFlp.value = true
+  error.value = null
+  try {
+    const result = await importFlp(file)
+    await router.push(`/editor/${result.id}`)
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    importingFlp.value = false
+  }
 }
 
 onMounted(load)
@@ -95,6 +122,24 @@ onMounted(load)
           {{ t('projectsPage.open') }} →
         </span>
       </router-link>
+
+      <!-- Open a project made elsewhere. Only FL Studio projects are read. -->
+      <button
+        type="button"
+        class="card group flex flex-col gap-1 p-4 text-left transition-colors hover:border-status-queued/50 disabled:opacity-50 sm:col-span-2"
+        :disabled="importingFlp"
+        @click="flpInput?.click()"
+      >
+        <span class="flex items-center gap-1.5 text-sm font-medium text-text">
+          <span class="h-1.5 w-1.5 rounded-full bg-status-queued"></span>
+          {{ importingFlp ? t('projectsPage.importingFlp') : t('projectsPage.importTitle') }}
+        </span>
+        <span class="text-xs text-text-dim">{{ t('projectsPage.importBlurb') }}</span>
+        <span class="mt-2 text-xs text-status-queued opacity-0 transition-opacity group-hover:opacity-100">
+          {{ t('projectsPage.chooseFile') }} →
+        </span>
+      </button>
+      <input ref="flpInput" type="file" accept=".flp" class="hidden" @change="onFlpFile" />
     </div>
 
     <!-- Someone sent you a code -->

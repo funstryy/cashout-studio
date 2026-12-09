@@ -194,6 +194,9 @@ def collect_native_engine() -> None:
     for candidate in (
         ROOT / "engine" / "build" / "Release" / "cashout_engine.exe",
         ROOT / "engine" / "build-core" / "Release" / "cashout_engine.exe",
+        # Single-config generators (Ninja/Makefiles) have no Release folder.
+        ROOT / "engine" / "build-core" / "cashout_engine.exe",
+        ROOT / "engine" / "build" / "cashout_engine.exe",
     ):
         if candidate.is_file():
             shutil.copy2(candidate, DIST_DIR / "cashout_engine.exe")

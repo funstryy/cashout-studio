@@ -153,6 +153,10 @@ def engine_executable() -> Optional[Path]:
     candidates = [
         _APP_ROOT / "engine" / "build" / "Release" / "cashout_engine.exe",
         _APP_ROOT / "engine" / "build-core" / "Release" / "cashout_engine.exe",
+        # Single-config generators (Ninja/Makefiles) put the binary directly in
+        # the build folder, with no per-configuration subfolder.
+        _APP_ROOT / "engine" / "build-core" / "cashout_engine.exe",
+        _APP_ROOT / "engine" / "build" / "cashout_engine.exe",
         Path(sys.executable).parent / "cashout_engine.exe",
     ]
     for candidate in candidates:
