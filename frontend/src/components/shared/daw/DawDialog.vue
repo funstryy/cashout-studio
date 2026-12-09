@@ -7,6 +7,7 @@
  * the inner region, so a long dialog keeps its title bar in place.
  */
 import { onBeforeUnmount, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 withDefaults(defineProps<{
   title: string
@@ -16,6 +17,7 @@ withDefaults(defineProps<{
 }>(), { subtitle: '', width: '560px' })
 
 const emit = defineEmits<{ close: [] }>()
+const { t } = useI18n()
 
 function onKey(event: KeyboardEvent) {
   if (event.key === 'Escape') emit('close')
@@ -36,7 +38,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <h2 class="engraved truncate text-[11px] font-semibold uppercase tracking-wider text-text">{{ title }}</h2>
             <p v-if="subtitle" class="truncate text-[10px] text-text-faint">{{ subtitle }}</p>
           </div>
-          <button type="button" class="key h-5 w-5 text-[10px]" :title="'Close'" @click="emit('close')">✕</button>
+          <button type="button" class="key h-5 w-5 text-[10px]" :title="t('common.close')" @click="emit('close')">✕</button>
         </header>
         <div class="min-h-0 flex-1 overflow-y-auto p-3">
           <slot />
