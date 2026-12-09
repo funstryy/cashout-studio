@@ -298,23 +298,20 @@ const editing = computed(() => liveInserts.value.find((effect) => effect.id === 
 
           <ul class="space-y-0.5">
             <li v-for="(effect, index) in liveInserts" :key="effect.id" class="flex items-center gap-0.5">
-              <button
-                type="button"
-                class="w-3 shrink-0 text-[8px]"
-                :class="effect.bypassed ? 'text-text-faint' : 'text-status-done'"
+              <DawButton
+                class="w-3 shrink-0 px-0"
+                :active="!effect.bypassed"
                 :title="t('dawMixer.bypass')"
                 @click="toggleBypass(effect.id)"
-              >●</button>
-              <button
-                type="button"
-                class="min-w-0 flex-1 truncate rounded border px-1 py-0.5 text-left text-[10px]"
-                :class="editingInsert === effect.id
-                  ? 'border-accent1/60 bg-accent1/10 text-text'
-                  : 'border-border bg-panel text-text-dim hover:text-text'"
+              >●</DawButton>
+              <DawButton
+                class="min-w-0 flex-1 justify-start"
+                :class="editingInsert === effect.id ? 'border-accent1/60' : ''"
+                :active="editingInsert === effect.id"
                 @click="editingInsert = editingInsert === effect.id ? null : effect.id"
               >
                 {{ index + 1 }}. {{ EFFECTS[effect.kind].label }}
-              </button>
+              </DawButton>
               <select
                 class="w-11 shrink-0 rounded border border-border bg-panel px-0.5 text-[9px] text-text-dim"
                 :value="selectedLane?.sidechains?.[String(index)] ?? -1"
