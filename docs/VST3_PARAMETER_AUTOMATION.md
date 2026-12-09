@@ -262,3 +262,11 @@ controller likely completes its parameter setup through that message. The
 next step is to supply a correctly reference-counted IMessage (the earlier
 crash is suspected to be a lifetime bug in the fallback, not the message
 itself) and re-run the acceptance test.
+
+### Update: the crash is not a lifetime bug
+
+Handing the controller a correctly reference-counted IMessage
+(`owned(new HostMessage())`, reference transferred with `take()`) still
+crashes it. The plugin is not asking for "a message"; it expects an object of
+its own message class id, which a host cannot create. The attempt has been
+reverted; the engine is stable and the request is recorded as `hostCreated: -1`.
