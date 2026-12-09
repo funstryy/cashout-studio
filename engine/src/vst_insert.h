@@ -64,6 +64,9 @@ public:
     void setParameter(std::uint32_t id, double normalised);
     /** Reads a parameter's normalized value by stable ParamID (control thread). */
     double parameterValueById(std::uint32_t id) const;
+    /** Which module owns the controller's vtable (Windows). Diagnostic for
+     *  the ABI investigation: it should be the plugin's own .vst3 module. */
+    std::string vtableModule() const;
 
 private:
     VstInsert();

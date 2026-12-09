@@ -341,6 +341,28 @@ double VstInsert::parameterValueById(std::uint32_t id) const {
     return impl.controller ? impl.controller->getParamNormalized(static_cast<ParamID>(id)) : -1.0;
 }
 
+std::string VstInsert::vtableModule() const {
+#if defined(_WIN32)
+    auto& impl = *impl_;
+    if (!impl.controller) return {};
+    void** vtable = *reinterpret_cast<void***>(impl.controller.get());
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(vtable), &module) || module == nullptr) {
+        return "unknown";
+    }
+    wchar_t path[MAX_PATH]{};
+    if (GetModuleFileNameW(module, path, MAX_PATH) == 0) return "unknown";
+    std::wstring wide(path);
+    // The path is ASCII in practice; keep the tail so the answer is readable.
+    std::string text(wide.begin(), wide.end());
+    const std::size_t slash = text.find_last_of("\\/");
+    return slash == std::string::npos ? text : text.substr(slash + 1);
+#else
+    return {};
+#endif
+}
+
 int VstInsert::componentParameterCount() const {
     auto& impl = *impl_;
     if (!impl.component) return -1;

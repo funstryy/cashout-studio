@@ -138,8 +138,20 @@ implementation (ABI boundary) or the controller exposing nothing without its
 editor. Reordering `setComponentState` before activation (the correct host
 order, now done) did not change it.
 
-Next experiments, not done: inspect the controller's vtable entries and check
-whether they point inside the loaded plugin module; or build the host with MSVC.
+Runtime vtable ownership (which module contains the controller's vtable):
+
+| Plugin | vtable module |
+|---|---|
+| Cashout Mini Test | `cashout_mini_test.vst3` |
+| Thorus | `Thorus.vst3` |
+
+Both are genuine plugin-owned interface objects - the pointer is not
+misrouted. The commercial plugin's own code therefore returns 0 for
+`getParameterCount` and ignores `setParamNormalized(0)`. Remaining hypotheses:
+a vtable slot mismatch (despite VST3's append-only interface rule) or
+plugin-specific lazy parameter creation. Next: compare the resolved slot
+addresses against the SDK header's declaration order, or build the host with
+MSVC.
 
 One more discriminator, now in the load reply: the component cast to
 `IEditController`. It returns -1 for the commercial plugins, i.e. they are

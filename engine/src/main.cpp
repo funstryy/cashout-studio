@@ -1216,6 +1216,7 @@ std::string Engine::handle(const std::string& line) {
             .field("count", static_cast<long long>(vst->controllerParameterCount()))
             .field("before", before)
             .field("after", after)
+            .field("vtableModule", vst->vtableModule())
             .closeObject();
         return w.str();
     }
