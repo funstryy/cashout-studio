@@ -237,7 +237,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="absolute top-2 h-16 select-none overflow-hidden rounded-md border"
+    class="absolute top-2 h-16 select-none overflow-hidden rounded-md border shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_2px_6px_rgba(0,0,0,0.5)]"
     :class="selected ? 'border-accent1 bg-panel' : 'border-border bg-panel-2'"
     :style="{
       left: left + 'px',
@@ -250,7 +250,7 @@ onBeforeUnmount(() => {
   >
     <div class="flex h-full cursor-grab flex-col" @pointerdown="onPointerDown('move', $event)">
       <div class="flex items-center justify-between gap-1 px-1 text-[10px] text-text-dim">
-        <span class="truncate">{{ clip.sourceLabel }}</span>
+        <span class="engraved truncate uppercase tracking-wider">{{ clip.sourceLabel }}</span>
         <span class="flex shrink-0 items-center gap-0.5">
           <span v-if="(clip.gain ?? 1) !== 1" class="tabular-nums text-[9px] text-accent2">{{ gainDb }} dB</span>
           <DawButton
@@ -309,20 +309,20 @@ onBeforeUnmount(() => {
     <Teleport to="body">
       <div
         v-if="menuOpen"
-        class="fixed z-[130] w-44 rounded border border-border-strong bg-panel py-1 text-[11px] text-text shadow-2xl"
+        class="card fixed z-[130] w-44 py-1 text-[11px] text-text"
         :style="{ left: `${menuAt.x}px`, top: `${menuAt.y}px` }"
         @pointerdown.stop
       >
-        <button type="button" class="block w-full px-2 py-1 text-left hover:bg-panel-3" @click="run(() => emit('duplicate'))">Duplicate</button>
-        <button type="button" class="block w-full px-2 py-1 text-left hover:bg-panel-3" @click="run(() => emit('splitAt'))">Split at playhead</button>
-        <button type="button" class="block w-full px-2 py-1 text-left hover:bg-panel-3" @click="run(() => emit('toggleMute'))">{{ clip.muted ? 'Unmute' : 'Mute' }}</button>
-        <div class="my-1 border-t border-border"></div>
-        <button type="button" class="block w-full px-2 py-1 text-left hover:bg-panel-3" @click="run(() => emit('setGain', (clip.gain ?? 1) * 1.122))">Gain +1 dB</button>
-        <button type="button" class="block w-full px-2 py-1 text-left hover:bg-panel-3" @click="run(() => emit('setGain', (clip.gain ?? 1) / 1.122))">Gain −1 dB</button>
-        <button type="button" class="block w-full px-2 py-1 text-left hover:bg-panel-3" @click="run(() => emit('setGain', 1))">Reset gain</button>
-        <button type="button" class="block w-full px-2 py-1 text-left hover:bg-panel-3" @click="run(() => emit('fade', { fadeIn: 0, fadeOut: 0 }))">Reset fades</button>
-        <div class="my-1 border-t border-border"></div>
-        <button type="button" class="block w-full px-2 py-1 text-left text-status-failed hover:bg-panel-3" @click="run(() => emit('remove'))">Delete</button>
+        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('duplicate'))">Duplicate</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('splitAt'))">Split at playhead</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('toggleMute'))">{{ clip.muted ? 'Unmute' : 'Mute' }}</DawButton>
+        <div class="divider-engraved my-1"></div>
+        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('setGain', (clip.gain ?? 1) * 1.122))">Gain +1 dB</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('setGain', (clip.gain ?? 1) / 1.122))">Gain −1 dB</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('setGain', 1))">Reset gain</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('fade', { fadeIn: 0, fadeOut: 0 }))">Reset fades</DawButton>
+        <div class="divider-engraved my-1"></div>
+        <DawButton variant="danger" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('remove'))">Delete</DawButton>
       </div>
     </Teleport>
   </div>
