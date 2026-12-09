@@ -250,3 +250,15 @@ returned for that request crashed the plugin, which suggests it expects an
 object of its own message class rather than any IMessage. This is the
 concrete cause of the failed host-context request; whether the zero
 parameter count follows from it is the next question to test.
+
+### Consistent across commercial plugins
+
+pureLimit, Gatelab 2, trueBalance and Thorus all report
+`hostRequests: 1, hostCreated: -1, units: 1, parameters: 0`, while the
+MinGW-built test plugin makes no host requests and enumerates its Gain.
+Every commercial controller asks for one host message during initialization
+and receives nothing. That is now the primary explanation to test: the
+controller likely completes its parameter setup through that message. The
+next step is to supply a correctly reference-counted IMessage (the earlier
+crash is suspected to be a lifetime bug in the fallback, not the message
+itself) and re-run the acceptance test.
