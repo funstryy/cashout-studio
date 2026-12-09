@@ -1550,6 +1550,17 @@ export default {
     downloadTitle: 'Download the selected variant',
     downloadVariant: 'Download variant #{n}',
   },
+  preferences: {
+    title: 'Preferences',
+    subtitle: 'Settings that apply to this machine',
+    language: 'Language',
+    languageHint: 'Applies immediately.',
+    intro: 'Intro animation',
+    introHint: 'The Cashout intro is skipped on the next launch when this is on. It can be turned back on here at any time.',
+    introOn: 'Play the intro',
+    introOff: 'Skip the intro',
+    close: 'Close',
+  },
   instrument: {
     title: 'Instrument',
     sampler: 'Sampler',

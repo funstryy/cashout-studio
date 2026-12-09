@@ -1550,6 +1550,17 @@ export default {
     downloadTitle: 'Скачать выбранный вариант',
     downloadVariant: 'Скачать вариант #{n}',
   },
+  preferences: {
+    title: 'Настройки',
+    subtitle: 'Параметры для этой машины',
+    language: 'Язык',
+    languageHint: 'Применяется сразу.',
+    intro: 'Интро-анимация',
+    introHint: 'При включении интро Cashout пропускается при следующем запуске. Вернуть его можно здесь в любой момент.',
+    introOn: 'Показывать интро',
+    introOff: 'Пропускать интро',
+    close: 'Закрыть',
+  },
   instrument: {
     title: 'Инструмент',
     sampler: 'Сэмплер',

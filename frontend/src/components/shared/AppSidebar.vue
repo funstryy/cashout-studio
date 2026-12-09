@@ -17,6 +17,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useOrchestratorStore } from '../../stores/orchestrator'
 import { useEditionStore } from '../../stores/edition'
+import PreferencesDialog from './PreferencesDialog.vue'
 import { MODEL_LABELS, useModelSwitch } from '../../composables/useModelSwitch'
 import { setLocale, currentLocale, type LocaleCode } from '../../i18n'
 import type { ModelId, ModelRuntimeStatus } from '../../types'
@@ -29,6 +30,7 @@ const { t } = useI18n()
 
 const COLLAPSE_KEY = 'cashout_sidebar_collapsed'
 const collapsed = ref(readCollapsed())
+const preferencesOpen = ref(false)
 
 function readCollapsed(): boolean {
   try {
@@ -263,6 +265,19 @@ function onLocaleChange(e: Event) {
       <button
         type="button"
         class="key p-1.5"
+        :title="t('preferences.title')"
+        @click="preferencesOpen = true"
+      >
+        <svg viewBox="0 0 24 24" class="h-4 w-4" aria-hidden="true">
+          <path
+            d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4-.2 1.7 2 1.5-2 3.4-2.3-.9a7 7 0 0 1-1.5.9l-.3 2.4h-4l-.3-2.4a7 7 0 0 1-1.5-.9l-2.3.9-2-3.4 2-1.5L3 12l.2-1.7-2-1.5 2-3.4 2.3.9c.5-.4 1-.7 1.5-.9l.3-2.4h4l.3 2.4c.5.2 1 .5 1.5.9l2.3-.9 2 3.4-2 1.5z"
+            fill="currentColor"
+          />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="key p-1.5"
         :title="collapsed ? t('nav.expand') : t('nav.collapse')"
         @click="toggleCollapsed"
       >
@@ -279,6 +294,7 @@ function onLocaleChange(e: Event) {
       </button>
     </div>
   </aside>
+  <PreferencesDialog v-if="preferencesOpen" @close="preferencesOpen = false" />
 </template>
 
 <style scoped>

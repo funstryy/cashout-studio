@@ -25,7 +25,7 @@ COMPLETE.
 | Multi-pattern rack | AUTOMATED TESTED | `channelRack.ts`, `ChannelRack.vue` | 4 Vitest | 7bcc307 |
 | FLP import (Cashout engine, reused LYNX reader) | APPLICATION VERIFIED | `engine/third_party/lynx_flp`, `backend/app/flp_project.py` | HTTP import created a project | e52fd1d |
 | LYNX technology integration (further) | NOT STARTED | - | - | - |
-| UI redesign (22 areas) | IN PROGRESS | DAW editors, automation panel | rack/mixer/playlist/roll/automation; settings/dialogs pending | 14d83aa |
+| UI redesign (22 areas) | IN PROGRESS | shared primitives `components/shared/daw/*`, `PreferencesDialog.vue`, DAW editors, automation panel | 53 frontend tests; Preferences not yet driven in the desktop app | this commit |
 | Cashout identity / intro | COMPLETE | `IntroSplash.vue`, `public/intro/` | untouched by every commit | - |
 | AI isolation | COMPLETE | `installer/protected_ai_files.sha256` | 62 files unchanged | - |
 | Treblo / library / multiplayer | COMPLETE (preserved) | - | edition and AI checks | - |
