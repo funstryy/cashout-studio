@@ -145,6 +145,12 @@ public:
     CompressorEffect() { params_[0] = -18; params_[1] = 4; params_[2] = 5; params_[3] = 120; params_[4] = 0; }
     const char* name() const override { return "Compressor"; }
 
+    void setSidechain(const float* left, const float* right, std::uint32_t frames) override {
+        sidechainLeft_ = left;
+        sidechainRight_ = right;
+        sidechainFrames_ = frames;
+    }
+
 protected:
     void resetImpl() override { envelope_ = 0; }
     void processImpl(float* const* channels, int channelCount, std::uint32_t frames) override {
@@ -155,8 +161,15 @@ protected:
         const float makeup = std::pow(10.0f, param(4, 0) / 20.0f);
         float* left = channels[0];
         float* right = channelCount > 1 ? channels[1] : nullptr;
+        const bool keyed = sidechainLeft_ != nullptr && sidechainFrames_ >= frames;
         for (std::uint32_t i = 0; i < frames; ++i) {
-            const float level = (std::max)(std::fabs(left[i]), right ? std::fabs(right[i]) : 0.0f);
+            float level = (std::max)(std::fabs(left[i]), right ? std::fabs(right[i]) : 0.0f);
+            if (keyed) {
+                // The key drives the detector, the track is what gets turned
+                // down: that is the whole of a sidechain compressor.
+                level = (std::max)(level, (std::max)(std::fabs(sidechainLeft_[i]),
+                                                    sidechainRight_ ? std::fabs(sidechainRight_[i]) : 0.0f));
+            }
             const float coefficient = level > envelope_ ? attack : release;
             envelope_ = coefficient * envelope_ + (1.0f - coefficient) * level;
             float gain = 1.0f;
@@ -170,6 +183,9 @@ protected:
 
 private:
     float envelope_{0};
+    const float* sidechainLeft_{nullptr};
+    const float* sidechainRight_{nullptr};
+    std::uint32_t sidechainFrames_{0};
 };
 
 // ───────────────────────── limiter ─────────────────────────

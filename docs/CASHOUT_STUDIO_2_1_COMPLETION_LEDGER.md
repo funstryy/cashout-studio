@@ -11,7 +11,7 @@ COMPLETE.
 | Polyphonic synthesizer | AUTOMATED TESTED | `engine/src/instrument.*` | waveform difference, ADSR, polyphony | 7ee5134 |
 | Native effects (9) | AUTOMATED TESTED | `engine/src/effects.*` | filter, EQ, compressor, limiter, reverb, delay, order, bypass | 7ee5134 |
 | Mixer inserts / parameters / bypass | AUTOMATED TESTED | `engine/src/mixer.*` | engine tests | 7ee5134 |
-| Mixer routing / sends / sidechain | Mixer routing and sends: AUTOMATED TESTED; sidechain: NOT STARTED | `engine/src/mixer.*`, `main.cpp` | routing/aux tests (64 engine assertions) | 08ad5ca |
+| Mixer routing / sends / sidechain | AUTOMATED TESTED (routing, sends and sidechain) | `engine/src/mixer.*`, `effects.cpp`, `main.cpp` | routing/aux tests and sidechain gain-reduction test (71 engine assertions) | 08ad5ca + this commit |
 | Automation engine | AUTOMATED TESTED | `engine/src/automation.h`, `mixer.*` | interpolation, bounds, loop, rendered-audio filter sweep | 7bcc307 |
 | Automation editor UI | IMPLEMENTED | `frontend/src/components/editor/AutomationEditor.vue`, `audio/automationModel.ts` | Vitest 8; `vue-tsc`; not run in the desktop app this session | 14d83aa |
 | Native MIDI input (WinMM) | IMPLEMENTED, hardware not verified | `engine/src/midi_input.*`, `main.cpp` | parse/queue/overflow/live routing/bend/mod/panic (engine tests); deterministic TCP test recorded a note (key 64, 0.501 s, 110/127) | 87440f0 |

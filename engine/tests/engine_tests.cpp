@@ -799,6 +799,75 @@ int main() {
         CHECK(peak > 0.1f); // the injected tone really landed in the take
     }
 
+    // ── 26. a sidechain key drives the compressor ───────────────────────
+    {
+        auto keyedRms = [](bool keyed) {
+            auto mixerOwner = std::make_unique<Mixer>();
+            Mixer& mixer = *mixerOwner;
+            mixer.prepare(kRate, kBlock);
+
+            // Track 0: the key, loud but muted so only the target is heard.
+            auto key = tone(0.4, 110.0, 1.0f);
+            Command addKey;
+            addKey.type = CommandType::AddClip;
+            addKey.clipId = 1;
+            addKey.track = 0;
+            addKey.buffer = key.get();
+            addKey.lengthFrames = static_cast<std::int64_t>(key->frames());
+            post(mixer, addKey);
+            Command muteKey;
+            muteKey.type = CommandType::SetTrack;
+            muteKey.track = 0;
+            muteKey.gain = 1.0f;
+            muteKey.flagA = true; // mute
+            post(mixer, muteKey);
+
+            // Track 1: a quiet target, through a compressor. Quiet enough that
+            // it cannot cross the threshold on its own - only the key can.
+            auto target = tone(0.4, 440.0, 0.02f);
+            Command addTarget;
+            addTarget.type = CommandType::AddClip;
+            addTarget.clipId = 2;
+            addTarget.track = 1;
+            addTarget.buffer = target.get();
+            addTarget.lengthFrames = static_cast<std::int64_t>(target->frames());
+            post(mixer, addTarget);
+
+            auto compressor = std::unique_ptr<InsertProcessor>(
+                createNativeEffect(NativeEffectKind::Compressor, kRate, kBlock));
+            compressor->setParameter(0, -30.0f); // threshold
+            compressor->setParameter(1, 10.0f);  // ratio
+            compressor->setParameter(2, 1.0f);   // attack ms
+            compressor->setParameter(3, 50.0f);  // release ms
+            Command insert;
+            insert.type = CommandType::SetInsert;
+            insert.track = 1;
+            insert.slot = 0;
+            insert.insert = compressor.get();
+            post(mixer, insert);
+
+            if (keyed) {
+                Command sidechain;
+                sidechain.type = CommandType::SetSidechain;
+                sidechain.track = 1;
+                sidechain.slot = 0;
+                sidechain.value = 0; // key from track 0
+                post(mixer, sidechain);
+            }
+            Command play;
+            play.type = CommandType::Transport;
+            play.flagA = true;
+            post(mixer, play);
+
+            return rms(render(mixer, 60), 0.1, 0.3);
+        };
+
+        const double withoutKey = keyedRms(false);
+        const double withKey = keyedRms(true);
+        CHECK(withoutKey > 0.005);
+        CHECK(withKey < withoutKey * 0.5); // the key pulled the target down
+    }
+
     std::printf(failures == 0 ? "\nall engine tests passed\n" : "\n%d engine test(s) failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

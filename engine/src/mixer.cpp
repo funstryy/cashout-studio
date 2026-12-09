@@ -30,6 +30,10 @@ inline float decayPeak(std::atomic<float>& slot, float blockPeak) {
 
 Mixer::Mixer() {
     for (int i = 0; i < kMaxClips; ++i) clips_[i].active = false;
+    // 0 is a valid track number, so "no sidechain" has to be -1 explicitly.
+    for (auto& track : tracks_) {
+        for (int& source : track.sidechainSource) source = -1;
+    }
 }
 
 void Mixer::prepare(double sampleRate, std::uint32_t maxFrames) {
@@ -273,6 +277,12 @@ void Mixer::drainCommands() {
                 if (command.buffer != nullptr) injectInput(*command.buffer);
                 break;
             }
+            case CommandType::SetSidechain: {
+                if (command.track < 0 || command.track >= kMaxTracks) break;
+                if (command.slot < 0 || command.slot >= kMaxInsertsPerTrack) break;
+                tracks_[command.track].sidechainSource[command.slot] = static_cast<int>(command.value);
+                break;
+            }
             case CommandType::None:
             default:
                 break;
@@ -460,8 +470,20 @@ void Mixer::render(float* out, std::uint32_t frames, int channels) {
         // only sees signal when it is unmuted comes back with its envelope
         // in the wrong place, and a reverb tail should not vanish the
         // instant somebody hits mute.
-        for (auto* insert : track.inserts) {
-            if (insert != nullptr) insert->process(channelsPtr, 2, frames);
+        for (int slot = 0; slot < kMaxInsertsPerTrack; ++slot) {
+            auto* insert = track.inserts[slot];
+            if (insert == nullptr) continue;
+            const int source = track.sidechainSource[slot];
+            // The key comes from an earlier track's already-rendered scratch;
+            // that ordering is what makes the sidechain this block, not the
+            // next one.
+            if (source >= 0 && source < t) {
+                insert->setSidechain(scratchPointers_[static_cast<std::size_t>(source) * 2],
+                                     scratchPointers_[static_cast<std::size_t>(source) * 2 + 1], frames);
+            } else {
+                insert->setSidechain(nullptr, nullptr, 0);
+            }
+            insert->process(channelsPtr, 2, frames);
         }
 
         const bool audible = !track.mute && (!anySolo || track.solo);

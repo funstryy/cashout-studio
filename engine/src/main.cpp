@@ -948,6 +948,18 @@ std::string Engine::handle(const std::string& line) {
         return w.str();
     }
 
+    if (cmd == "sidechain") {
+        // The source must be an earlier track: the mixer renders in index
+        // order, so only then is the key available in the same block.
+        Command c;
+        c.type = CommandType::SetSidechain;
+        c.track = static_cast<int>(integer("track", 0));
+        c.slot = static_cast<int>(integer("slot", 0));
+        c.value = static_cast<double>(integer("source", -1));
+        if (c.value >= c.track) return reply(false, "the sidechain source must be an earlier track");
+        return reply(mixer_.post(c));
+    }
+
     if (cmd == "meters") {
         json::Writer w;
         w.openObject().field("ok", true).openArray("tracks");

@@ -39,6 +39,11 @@ public:
     // thread, so they must stay allocation-free.
     virtual void setParameter(int index, float value) { (void) index; (void) value; }
     virtual void setBypassed(bool bypassed) { (void) bypassed; }
+    // Optional key input for this block, from another track's rendered
+    // scratch. Null when the insert has no sidechain assigned.
+    virtual void setSidechain(const float* left, const float* right, std::uint32_t frames) {
+        (void) left; (void) right; (void) frames;
+    }
 };
 
 constexpr int kMaxTracks = 128;
@@ -74,6 +79,7 @@ enum class CommandType : std::uint8_t {
     InputMonitor,    // flagA enabled, gain
     InputRecord,     // flagA start/stop
     InputInject,     // buffer: deterministic test/development input
+    SetSidechain,    // track, slot, value = source track (-1 clears)
 };
 
 // Deliberately trivially copyable and pointer-only: this crosses to the
@@ -128,6 +134,9 @@ struct TrackState {
     float sendGain{0.0f};
     bool sendEnabled{false};
     InsertProcessor* inserts[kMaxInsertsPerTrack]{};
+    // Sidechain source track per insert slot, -1 for none. The source must be
+    // an earlier track so its scratch is already rendered this block.
+    int sidechainSource[kMaxInsertsPerTrack];
     // Smoothed, because a gain jump inside a block is a click. One-pole
     // toward the target over a few milliseconds is inaudible and costs a
     // multiply-add per block.
