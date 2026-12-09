@@ -282,14 +282,16 @@ const editing = computed(() => liveInserts.value.find((effect) => effect.id === 
             <p class="text-[10px] font-semibold uppercase tracking-wider text-text-faint">
               {{ t('dawMixer.liveInserts') }}
             </p>
-            <select
-              class="min-w-0 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
+            <DawSelect
+              class="min-w-0"
+              :model-value="''"
+              :options="[
+                { value: '', label: '+' },
+                ...EFFECT_ORDER.map((kind) => ({ value: kind, label: EFFECTS[kind].label })),
+              ]"
               :title="t('dawMixer.addLive')"
-              @change="addInsert(($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''"
-            >
-              <option value="">+</option>
-              <option v-for="kind in EFFECT_ORDER" :key="kind" :value="kind">{{ EFFECTS[kind].label }}</option>
-            </select>
+              @update:model-value="(kind: string) => { if (kind) addInsert(kind) }"
+            />
           </div>
 
           <p v-if="!liveInserts.length" class="text-[9px] leading-snug text-text-faint">
