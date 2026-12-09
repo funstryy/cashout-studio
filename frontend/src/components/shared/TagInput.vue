@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { STYLE_TAG_SUGGESTIONS } from '../../composables/styleTags'
+import DawButton from './daw/DawButton.vue'
 
 const { t } = useI18n()
 
@@ -104,10 +105,10 @@ function selectSuggestion(s: string): void {
 
 <template>
   <div class="relative">
-    <div class="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-panel-2 p-2">
-      <span v-for="tag in tags" :key="tag" class="flex items-center gap-1 rounded-full bg-panel px-2 py-0.5 text-xs text-text">
+    <div class="well flex flex-wrap items-center gap-1.5 p-2">
+      <span v-for="tag in tags" :key="tag" class="flex items-center gap-1 rounded-sm border border-border bg-panel px-1.5 py-0.5 text-[10px] text-text">
         {{ tag }}
-        <button type="button" class="text-text-dim hover:text-status-failed" @click="removeTag(tag)">✕</button>
+        <DawButton variant="danger" class="h-3 px-0.5" @click="removeTag(tag)">✕</DawButton>
       </span>
       <input
         ref="inputEl"
@@ -121,27 +122,27 @@ function selectSuggestion(s: string): void {
         @focus="focused = true; suggestionsOpen = true"
         @blur="focused = false"
       />
-      <button
+      <DawButton
         v-if="tags.length"
-        type="button"
-        class="shrink-0 text-xs text-text-dim hover:text-status-failed"
+        variant="ghost"
+        class="shrink-0 text-status-failed"
         :title="t('tagInput.clearAllTitle')"
         @mousedown.prevent="clearAll"
       >
         {{ t('tagInput.clearAll') }}
-      </button>
+      </DawButton>
     </div>
-    <div v-if="focused && suggestionsOpen && suggestions.length" class="absolute z-10 mt-1 w-full rounded-lg border border-border bg-panel shadow-lg">
-      <button
+    <div v-if="focused && suggestionsOpen && suggestions.length" class="card absolute z-10 mt-1 w-full py-1 shadow-lg">
+      <DawButton
         v-for="(s, i) in suggestions"
         :key="s"
-        type="button"
-        class="block w-full px-2.5 py-1.5 text-left text-xs"
-        :class="i === highlighted ? 'bg-panel-2 text-text' : 'text-text hover:bg-panel-2'"
+        variant="ghost"
+        class="w-full justify-start"
+        :class="i === highlighted ? 'bg-panel-2 text-text' : ''"
         @mousedown.prevent="selectSuggestion(s)"
       >
         {{ s }}
-      </button>
+      </DawButton>
     </div>
   </div>
 </template>
