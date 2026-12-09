@@ -22,6 +22,7 @@ import type { ChannelSettings, MasterSettings } from '../../audio/mixerEngine'
 import { EFFECTS, EFFECT_ORDER, newEffect } from '../../audio/customEffects'
 import type { EffectKind, EffectNode } from '../../audio/customEffects'
 import DawButton from '../shared/daw/DawButton.vue'
+import DawSelect from '../shared/daw/DawSelect.vue'
 
 const props = defineProps<{
   lanes: TimelineLane[]
@@ -156,6 +157,18 @@ function setParam(id: string, key: string, value: number): void {
 
 const editing = computed(() => liveInserts.value.find((effect) => effect.id === editingInsert.value) ?? null)
 
+/** Sidechain sources: the strips before this one, numbered as on the desk. */
+function sidechainOptions(upto: number): { value: string; label: string }[] {
+  return [
+    { value: '-1', label: 'SC' },
+    ...props.lanes.slice(0, upto).map((_, index) => ({ value: String(index), label: String(index + 1) })),
+  ]
+}
+
+function setSidechain(slot: number, value: string): void {
+  emit('sidechain', { slot, source: Number(value) })
+}
+
 </script>
 
 <template>
@@ -178,7 +191,7 @@ const editing = computed(() => liveInserts.value.find((effect) => effect.id === 
               :title="dbLabel(master.volume) + ' dB'"
               @input="setMasterVolume(Number(($event.target as HTMLInputElement).value))"
             />
-            <div class="relative h-24 w-2 overflow-hidden rounded-sm bg-panel-2">
+            <div class="mixer-meter relative h-24 w-2 overflow-hidden">
               <div
                 class="absolute bottom-0 w-full transition-[height] duration-75"
                 :class="masterLevel.clipping ? 'bg-status-failed' : 'bg-gradient-to-t from-accent1 to-accent2'"
@@ -221,7 +234,7 @@ const editing = computed(() => liveInserts.value.find((effect) => effect.id === 
               @click.stop
               @input="setLaneVolume(index, Number(($event.target as HTMLInputElement).value))"
             />
-            <div class="relative h-24 w-2 overflow-hidden rounded-sm bg-panel-2">
+            <div class="mixer-meter relative h-24 w-2 overflow-hidden">
               <div
                 class="absolute bottom-0 w-full transition-[height] duration-75"
                 :class="laneLevels[index]?.clipping ? 'bg-status-failed' : 'bg-gradient-to-t from-accent1 to-accent2'"
@@ -312,20 +325,16 @@ const editing = computed(() => liveInserts.value.find((effect) => effect.id === 
               >
                 {{ index + 1 }}. {{ EFFECTS[effect.kind].label }}
               </DawButton>
-              <select
-                class="w-11 shrink-0 rounded border border-border bg-panel px-0.5 text-[9px] text-text-dim"
-                :value="selectedLane?.sidechains?.[String(index)] ?? -1"
+              <DawSelect
+                class="w-11 shrink-0 px-0.5 py-0 text-[9px]"
+                :model-value="String(selectedLane?.sidechains?.[String(index)] ?? -1)"
+                :options="sidechainOptions(selected ?? 0)"
                 :title="t('dawMixer.sidechain')"
-                @change="emit('sidechain', { slot: index, source: Number(($event.target as HTMLSelectElement).value) })"
-              >
-                <option :value="-1">SC</option>
-                <option v-for="(other, otherIndex) in lanes.slice(0, selected ?? 0)" :key="other.id" :value="otherIndex">
-                  {{ otherIndex + 1 }}
-                </option>
-              </select>
-              <button type="button" class="px-0.5 text-[8px] text-text-faint hover:text-text" @click="moveInsert(effect.id, -1)">▲</button>
-              <button type="button" class="px-0.5 text-[8px] text-text-faint hover:text-text" @click="moveInsert(effect.id, 1)">▼</button>
-              <button type="button" class="px-0.5 text-[9px] text-status-failed/70 hover:text-status-failed" @click="removeInsert(effect.id)">✕</button>
+                @update:model-value="(value: string) => setSidechain(index, value)"
+              />
+              <DawButton variant="ghost" class="h-4 px-0.5 text-[8px]" @click="moveInsert(effect.id, -1)">▲</DawButton>
+              <DawButton variant="ghost" class="h-4 px-0.5 text-[8px]" @click="moveInsert(effect.id, 1)">▼</DawButton>
+              <DawButton variant="danger" class="h-4 px-0.5 text-[9px]" @click="removeInsert(effect.id)">✕</DawButton>
             </li>
           </ul>
 
@@ -397,6 +406,23 @@ const editing = computed(() => liveInserts.value.find((effect) => effect.id === 
     #46566b 0%, #2c3947 42%,
     #0b1117 43%, #0b1117 57%,
     #263140 58%, #131b25 100%);
+}
+
+/* A vertical meter is a column of lamps, so the gaps run across its width -
+   the opposite axis of the horizontal meter in the shared stylesheet. */
+.mixer-meter {
+  background: linear-gradient(180deg, #02050a 0%, #060c12 100%);
+  border: 1px solid #000;
+  border-radius: 1px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.mixer-meter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent 0 4px, rgba(0, 0, 0, 0.92) 4px 5px);
 }
 
 .mixer-pan {

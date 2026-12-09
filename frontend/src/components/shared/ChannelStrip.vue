@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChannelSettings } from '../../audio/mixerEngine'
 import DawButton from './daw/DawButton.vue'
+import DawField from './daw/DawField.vue'
 
 const { t } = useI18n()
 
@@ -72,8 +73,8 @@ const effectsExpanded = ref(false)
        form rows, which is the same information and none of the reading
        speed - on a desk you find mute by its position and its lamp, not by
        reading the word. -->
-  <div class="card space-y-2 p-2.5">
-    <div class="flex items-center justify-between">
+  <div class="card flex flex-col">
+    <div class="rack-strip flex items-center justify-between gap-1 px-2.5 py-1.5">
       <p class="engraved truncate text-[10px] font-semibold uppercase text-text">{{ label }}</p>
       <div class="flex items-center gap-1">
         <template v-if="showPanMuteSolo">
@@ -84,87 +85,81 @@ const effectsExpanded = ref(false)
       </div>
     </div>
 
-    <div class="space-y-1">
-      <div class="flex items-center justify-between text-[10px]">
-        <span class="readout-dim">{{ t('channelStrip.volume', { value: Math.round(volume * 100) }) }}</span>
-        <!-- Clip is a lamp that latches your attention, so it is the one
-             thing on the strip allowed to be fully saturated. -->
-        <span
-          v-if="clipping"
-          class="animate-pulse rounded-[1px] bg-status-failed px-1 text-[9px] font-bold uppercase tracking-wider text-white"
-          style="box-shadow: 0 0 8px var(--color-status-failed)"
-        >
-          CLIP
-        </span>
-      </div>
-      <input v-model.number="volume" type="range" min="0" max="1.5" step="0.01" class="w-full accent-current" />
-      <div class="meter-well h-2 w-full">
-        <div
-          class="meter-fill transition-all duration-75 ease-out"
-          :style="{
-            width: `${Math.min(100, Math.round((level ?? 0) * 100))}%`,
-            background: clipping
-              ? 'var(--color-status-failed)'
-              : (level ?? 0) > 0.85
-                ? 'var(--color-status-queued)'
-                : 'var(--color-accent1)',
-            color: clipping
-              ? 'var(--color-status-failed)'
-              : (level ?? 0) > 0.85
-                ? 'var(--color-status-queued)'
-                : 'var(--color-accent1)',
-          }"
-        />
-      </div>
+    <div class="space-y-2 p-2.5">
+      <DawField :label="t('channelStrip.volume', { value: Math.round(volume * 100) })">
+        <template #value>
+          <!-- Clip is a lamp that latches your attention, so it is the one
+               thing on the strip allowed to be fully saturated. -->
+          <span
+            v-if="clipping"
+            class="animate-pulse rounded-[1px] bg-status-failed px-1 text-[9px] font-bold uppercase tracking-wider text-white"
+            style="box-shadow: 0 0 8px var(--color-status-failed)"
+          >
+            CLIP
+          </span>
+        </template>
+        <input v-model.number="volume" type="range" min="0" max="1.5" step="0.01" class="w-full accent-current" />
+        <div class="meter-well h-2 w-full">
+          <div
+            class="meter-fill transition-all duration-75 ease-out"
+            :style="{
+              width: `${Math.min(100, Math.round((level ?? 0) * 100))}%`,
+              background: clipping
+                ? 'var(--color-status-failed)'
+                : (level ?? 0) > 0.85
+                  ? 'var(--color-status-queued)'
+                  : 'var(--color-accent1)',
+              color: clipping
+                ? 'var(--color-status-failed)'
+                : (level ?? 0) > 0.85
+                  ? 'var(--color-status-queued)'
+                  : 'var(--color-accent1)',
+            }"
+          />
+        </div>
+      </DawField>
+
+      <DawField v-if="showPanMuteSolo" :label="t('channelStrip.pan', { value: pan.toFixed(2) })">
+        <input v-model.number="pan" type="range" min="-1" max="1" step="0.01" class="w-full accent-current" />
+      </DawField>
+
+      <DawButton
+        variant="ghost"
+        class="divider-engraved w-full justify-between rounded-none pt-1.5"
+        @click="effectsExpanded = !effectsExpanded"
+      >
+        <span class="engraved uppercase">{{ t('channelStrip.effects') }}</span>
+        <span aria-hidden="true">{{ effectsExpanded ? '▾' : '▸' }}</span>
+      </DawButton>
+
+      <Transition name="slide">
+        <div v-if="effectsExpanded" class="space-y-2">
+          <div class="grid grid-cols-3 gap-1.5">
+            <DawField :label="t('channelStrip.low', { value: eqLow.toFixed(1) })">
+              <input v-model.number="eqLow" type="range" min="-12" max="12" step="0.5" class="w-full accent-current" />
+            </DawField>
+            <DawField :label="t('channelStrip.mid', { value: eqMid.toFixed(1) })">
+              <input v-model.number="eqMid" type="range" min="-12" max="12" step="0.5" class="w-full accent-current" />
+            </DawField>
+            <DawField :label="t('channelStrip.high', { value: eqHigh.toFixed(1) })">
+              <input v-model.number="eqHigh" type="range" min="-12" max="12" step="0.5" class="w-full accent-current" />
+            </DawField>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5">
+            <DawField :label="t('channelStrip.compThreshold', { value: compThreshold.toFixed(0) })">
+              <input v-model.number="compThreshold" type="range" min="-60" max="0" step="1" class="w-full accent-current" />
+            </DawField>
+            <DawField :label="t('channelStrip.compRatio', { value: compRatio.toFixed(1) })">
+              <input v-model.number="compRatio" type="range" min="1" max="20" step="0.5" class="w-full accent-current" />
+            </DawField>
+          </div>
+
+          <DawField :label="t('channelStrip.reverb', { value: Math.round(reverbMix * 100) })">
+            <input v-model.number="reverbMix" type="range" min="0" max="1" step="0.01" class="w-full accent-current" />
+          </DawField>
+        </div>
+      </Transition>
     </div>
-
-    <label v-if="showPanMuteSolo" class="readout-dim block text-[10px]">
-      {{ t('channelStrip.pan', { value: pan.toFixed(2) }) }}
-      <input v-model.number="pan" type="range" min="-1" max="1" step="0.01" class="w-full accent-current" />
-    </label>
-
-    <DawButton
-      variant="ghost"
-      class="divider-engraved w-full justify-between rounded-none pt-1.5"
-      @click="effectsExpanded = !effectsExpanded"
-    >
-      <span class="engraved uppercase">{{ t('channelStrip.effects') }}</span>
-      <span aria-hidden="true">{{ effectsExpanded ? '▾' : '▸' }}</span>
-    </DawButton>
-
-    <Transition name="slide">
-      <div v-if="effectsExpanded" class="space-y-2">
-        <div class="grid grid-cols-3 gap-1.5">
-          <label class="readout-dim block text-[10px]">
-            {{ t('channelStrip.low', { value: eqLow.toFixed(1) }) }}
-            <input v-model.number="eqLow" type="range" min="-12" max="12" step="0.5" class="w-full accent-current" />
-          </label>
-          <label class="readout-dim block text-[10px]">
-            {{ t('channelStrip.mid', { value: eqMid.toFixed(1) }) }}
-            <input v-model.number="eqMid" type="range" min="-12" max="12" step="0.5" class="w-full accent-current" />
-          </label>
-          <label class="readout-dim block text-[10px]">
-            {{ t('channelStrip.high', { value: eqHigh.toFixed(1) }) }}
-            <input v-model.number="eqHigh" type="range" min="-12" max="12" step="0.5" class="w-full accent-current" />
-          </label>
-        </div>
-
-        <div class="grid grid-cols-2 gap-1.5">
-          <label class="readout-dim block text-[10px]">
-            {{ t('channelStrip.compThreshold', { value: compThreshold.toFixed(0) }) }}
-            <input v-model.number="compThreshold" type="range" min="-60" max="0" step="1" class="w-full accent-current" />
-          </label>
-          <label class="readout-dim block text-[10px]">
-            {{ t('channelStrip.compRatio', { value: compRatio.toFixed(1) }) }}
-            <input v-model.number="compRatio" type="range" min="1" max="20" step="0.5" class="w-full accent-current" />
-          </label>
-        </div>
-
-        <label class="readout-dim block text-[10px]">
-          {{ t('channelStrip.reverb', { value: Math.round(reverbMix * 100) }) }}
-          <input v-model.number="reverbMix" type="range" min="0" max="1" step="0.01" class="w-full accent-current" />
-        </label>
-      </div>
-    </Transition>
   </div>
 </template>
