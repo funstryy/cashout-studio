@@ -229,11 +229,7 @@ onMounted(loadRoots)
     <!-- Breadcrumbs -->
     <div v-if="trail.length && !searching" class="flex flex-wrap items-center gap-0.5 px-2.5 py-1 text-[10px]">
       <template v-for="(crumb, index) in trail" :key="crumb.path">
-        <button
-          type="button"
-          class="truncate text-text-dim hover:text-accent1"
-          @click="open(crumb.path)"
-        >{{ crumb.label }}</button>
+        <DawButton variant="ghost" class="truncate" @click="open(crumb.path)">{{ crumb.label }}</DawButton>
         <span v-if="index < trail.length - 1" class="text-text-faint">/</span>
       </template>
     </div>
