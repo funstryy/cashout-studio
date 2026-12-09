@@ -5,6 +5,8 @@ import { useOrchestratorStore } from '../../stores/orchestrator'
 import { MODEL_LABELS, MODEL_ROUTES, useModelSwitch } from '../../composables/useModelSwitch'
 import { setLocale, currentLocale, type LocaleCode } from '../../i18n'
 import type { ModelId, ModelRuntimeStatus } from '../../types'
+import DawButton from './daw/DawButton.vue'
+import DawSelect from './daw/DawSelect.vue'
 
 const orchestrator = useOrchestratorStore()
 const route = useRoute()
@@ -16,8 +18,8 @@ const LOCALES: { code: LocaleCode; label: string }[] = [
   { code: 'en', label: 'English' },
 ]
 
-function onLocaleChange(e: Event) {
-  setLocale((e.target as HTMLSelectElement).value as LocaleCode)
+function onLocaleChange(code: string) {
+  setLocale(code as LocaleCode)
 }
 
 const MODEL_IDS: ModelId[] = ['ace_step', 'yue2']
@@ -102,25 +104,22 @@ async function onSelect(id: ModelId) {
         >
           {{ t('header.separation') }}
         </router-link>
-        <button
+        <DawButton
           v-for="id in MODEL_IDS"
           :key="id"
-          type="button"
-          class="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors"
-          :class="route.name === MODEL_ROUTES[id] ? 'border-accent1/60 bg-panel text-text' : 'border-border bg-panel-2 text-text-dim hover:text-text'"
+          class="gap-2 px-3 py-2 text-sm"
+          :active="route.name === MODEL_ROUTES[id]"
           @click="onSelect(id)"
         >
           <span class="h-2 w-2 rounded-full" :class="LED_CLASSES[statusOf(id)]"></span>
           <span>{{ MODEL_LABELS[id] }}</span>
           <span class="text-xs text-text-dim">{{ t(STATUS_LABEL_KEYS[statusOf(id)]) }}</span>
-        </button>
-        <select
-          class="rounded-lg border border-border bg-panel-2 px-2 py-2 text-sm text-text"
-          :value="currentLocale()"
-          @change="onLocaleChange"
-        >
-          <option v-for="loc in LOCALES" :key="loc.code" :value="loc.code">{{ loc.label }}</option>
-        </select>
+        </DawButton>
+        <DawSelect
+          :model-value="currentLocale()"
+          :options="LOCALES.map((loc) => ({ value: loc.code, label: loc.label }))"
+          @update:model-value="onLocaleChange"
+        />
       </nav>
     </div>
     <p v-if="orchestrator.switchError" class="border-t border-status-failed/30 bg-status-failed/10 px-4 py-2 text-xs whitespace-pre-line text-status-failed sm:px-6">
