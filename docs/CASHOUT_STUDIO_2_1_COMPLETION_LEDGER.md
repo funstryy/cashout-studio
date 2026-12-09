@@ -92,20 +92,25 @@ This session's commits:
 - Docs: UI sweep `e081fe1`, LYNX VST3 audit `602cfc6`, in-app visual QA
   `ca156b6`.
 - Build: Home preview tag fix `5d9e11e`, installer now ships the native engine
-  `3d1c94a`, legacy app header `980bfef`.
+  `3d1c94a`, legacy app header `980bfef`, project settings `7e1858c`.
 
-Next open work: project settings (area 17), deep interaction QA on a populated
-project, and the owner/hardware/payload-blocked items.
+Next open work: deep interaction QA on a populated project, pureLimit/Thorus
+automation behavior, full out-of-process plugin isolation, and the
+owner/hardware/payload-blocked items.
+
+Project settings (UI area 17) is done: `ProjectSettingsDialog` (project name,
+tempo, loop region, master volume, timeline zoom, track/schema readout) opened
+from File ▸ Project settings (`7e1858c`).
 
 ## Final regression sweep (2026-12-09)
 
 - Native engine: `engine_tests` - all tests pass.
-- Frontend: 63/63 Vitest (53 logic + 10 new jsdom component tests), `vue-tsc`
+- Frontend: 67/67 Vitest (53 logic + 14 jsdom component tests), `vue-tsc`
   clean, production `vite build` ok.
 - Backend: 17 unittest OK.
 - Edition checks: pass.
 - AI isolation: 62 protected files unchanged.
-- Locale parity: 1371 strings.
+- Locale parity: 1384 strings.
 - VST3: Cashout Mini Test Gain 23.3%; Bertom VocalCompressor Compress 56.2%;
   Gatelab 2 Dry Wet 2.2-5.4%.
 - Core installer: 33.0 MB installer / 41.1 MB payload, native engine included.
