@@ -868,6 +868,75 @@ int main() {
         CHECK(withKey < withoutKey * 0.5); // the key pulled the target down
     }
 
+    // ── 27. automation reaches inserts with an intra-block offset ─────
+    {
+        // Records what the mixer delivered, so the sample offset is checked
+        // where the plugin would receive it.
+        struct RecordingInsert final : InsertProcessor {
+            struct Move { int index; float value; int offset; };
+            std::vector<Move> moves;
+            void process(float* const*, int, std::uint32_t) override {}
+            void reset(double, std::uint32_t) override {}
+            const char* name() const override { return "recording"; }
+            void setParameter(int index, float value) override { moves.push_back({index, value, 0}); }
+            void setParameterAt(int index, float value, int offset) override { moves.push_back({index, value, offset}); }
+        };
+
+        RecordingInsert insert;
+        auto mixerOwner = std::make_unique<Mixer>();
+        Mixer& mixer = *mixerOwner;
+        mixer.prepare(kRate, kBlock);
+
+        Command add;
+        add.type = CommandType::SetInsert;
+        add.track = 0;
+        add.slot = 0;
+        add.insert = &insert;
+        post(mixer, add);
+
+        Command lane;
+        lane.type = CommandType::AutoLane;
+        lane.automationId = 9;
+        lane.automationKind = static_cast<int>(AutomationTargetKind::Effect);
+        lane.track = 0;
+        lane.slot = 0;
+        lane.paramIndex = 0;
+        lane.automationStart = 0.0;
+        lane.automationLength = 1.0;
+        lane.flagA = false; // no loop
+        lane.flagB = true;
+        post(mixer, lane);
+
+        Command from;
+        from.type = CommandType::AutoPoint;
+        from.automationId = 9;
+        from.automationPosition = 0.0;
+        from.automationValue = 0.2f;
+        from.automationCurve = static_cast<int>(AutomationCurve::Linear);
+        post(mixer, from);
+
+        Command to;
+        to.type = CommandType::AutoPoint;
+        to.automationId = 9;
+        to.automationPosition = 0.004; // 4 ms into the 1 s clip
+        to.automationValue = 0.8f;
+        to.automationCurve = static_cast<int>(AutomationCurve::Linear);
+        post(mixer, to);
+
+        render(mixer, 1); // one 256-frame block = 5.33 ms
+
+        CHECK(!insert.moves.empty());
+        if (!insert.moves.empty()) CHECK(insert.moves.front().offset == 0);
+        bool sawBoundary = false;
+        for (const auto& move : insert.moves) {
+            if (std::fabs(move.value - 0.8f) < 0.001f) {
+                sawBoundary = true;
+                CHECK(move.offset == 192); // 0.004 s * 48000, not the block start
+            }
+        }
+        CHECK(sawBoundary);
+    }
+
     std::printf(failures == 0 ? "\nall engine tests passed\n" : "\n%d engine test(s) failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

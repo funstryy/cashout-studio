@@ -38,6 +38,13 @@ public:
     // effects implement them. Called from the command drain, on the audio
     // thread, so they must stay allocation-free.
     virtual void setParameter(int index, float value) { (void) index; (void) value; }
+    // Same, but the change belongs `sampleOffset` frames into the block. The
+    // default applies it at the block boundary; the VST3 bridge uses the
+    // offset for a sample-accurate IParameterChanges point.
+    virtual void setParameterAt(int index, float value, int sampleOffset) {
+        (void) sampleOffset;
+        setParameter(index, value);
+    }
     virtual void setBypassed(bool bypassed) { (void) bypassed; }
     // Optional key input for this block, from another track's rendered
     // scratch. Null when the insert has no sidechain assigned.
@@ -235,7 +242,9 @@ public:
 private:
     void drainCommands();
     void renderClips(std::uint32_t frames, std::int64_t position);
-    void applyAutomation(double seconds);
+    void applyAutomation(double seconds, std::uint32_t frames);
+    /** Delivers one lane value, at a sample offset for parameter targets. */
+    void applyLane(const AutomationLane& lane, float value, int sampleOffset);
 
     SpscQueue<Command, 4096> commands_;
 

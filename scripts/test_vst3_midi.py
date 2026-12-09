@@ -121,8 +121,23 @@ def main() -> int:
             print("plugin:", loaded)
             if not loaded.get("ok"):
                 return 1
+
+            # Sample-accurate automation first, at transport time 0: a point
+            # 4 ms into a 1 s clip must reach the plugin at frame 192 of the
+            # first 512-frame block, not at its start.
+            engine.call(cmd="autoLane", id=5, kind=1, track=0, slot=0, param=0,
+                        start=0, length=1, loop=False, enabled=True)
+            engine.call(cmd="autoPoint", id=5, position=0, value=0.2, curve=1)
+            engine.call(cmd="autoPoint", id=5, position=0.004, value=0.8, curve=1)
+            engine.call(cmd="renderRack", path=str(rendered), seconds=0.1, bpm=120)
+            # Two changes at the same sample collapse to the last one (VST3
+            # semantics), so the lane has to stop before the mod wheel can be
+            # observed on its own.
+            engine.call(cmd="autoEnable", id=5, enabled=False)
+
             # Apply the arming command on the audio thread before injecting:
             # the MIDI drain runs before the block's command drain.
+            engine.call(cmd="track", index=0, armed=True)
             engine.call(cmd="renderRack", path=str(rendered), seconds=0.05, bpm=120)
 
             engine.call(cmd="midiInject", status=0x90, data1=60, data2=100)  # note on
@@ -142,7 +157,8 @@ def main() -> int:
         checks = [
             ("noteOn 60", "note on reached the plugin"),
             ("noteOff 60", "note off reached the plugin"),
-            ("param 0", "mod wheel reached the mapped parameter"),
+            ("param 0 0.503937", "mod wheel reached the mapped parameter"),
+            ("param 0 0.800000 @192", "automation point reached the plugin at its own sample"),
         ]
         failed = False
         for needle, what in checks:

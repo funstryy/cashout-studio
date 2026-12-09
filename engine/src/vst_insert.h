@@ -36,6 +36,8 @@ public:
     // the index onto the plugin's stable VST3 ParamID and delivers the value
     // through the same change queue as setParameter(id, ...).
     void setParameter(int index, float value) override;
+    /** Same, positioned `sampleOffset` frames into the block. */
+    void setParameterAt(int index, float value, int sampleOffset) override;
 
     // Live MIDI from the mixer's MIDI drain (audio thread). Notes become VST3
     // events; CCs are mapped through the plugin's IMidiMapping to parameters,
@@ -89,6 +91,9 @@ public:
     // and nothing else, which is a mistake this codebase has already made
     // once.
     void setParameter(std::uint32_t id, double normalised);
+    /** Queues a parameter change that the processor receives at
+     *  `sampleOffset` inside the next block. */
+    void setParameterAt(std::uint32_t id, double normalised, int sampleOffset);
     /** Reads a parameter's normalized value by stable ParamID (control thread). */
     double parameterValueById(std::uint32_t id) const;
     /** Which module owns the controller's vtable (Windows). Diagnostic for

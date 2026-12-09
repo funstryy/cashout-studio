@@ -100,7 +100,7 @@ public:
                 for (int32 j = 0; j < queue->getPointCount(); ++j) {
                     if (queue->getPoint(j, offset, value) != kResultOk) continue;
                     logLine("param " + std::to_string(queue->getParameterId()) + " " +
-                            std::to_string(value));
+                            std::to_string(value) + " @" + std::to_string(offset));
                 }
             }
         }

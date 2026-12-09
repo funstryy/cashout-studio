@@ -329,38 +329,81 @@ void Mixer::renderClips(std::uint32_t frames, std::int64_t position) {
     }
 }
 
-void Mixer::applyAutomation(double seconds) {
+void Mixer::applyLane(const AutomationLane& lane, float value, int sampleOffset) {
+    switch (lane.kind) {
+        case AutomationTargetKind::Instrument:
+            // The instrument is found by the sequencer, which owns the
+            // channel -> instrument map.
+            sequencer_.setChannelParameter(lane.track, lane.param, value);
+            break;
+        case AutomationTargetKind::Effect:
+        case AutomationTargetKind::InsertBypass: {
+            if (lane.track < 0 || lane.track >= kMaxTracks) break;
+            if (lane.slot < 0 || lane.slot >= kMaxInsertsPerTrack) break;
+            auto* insert = tracks_[lane.track].inserts[lane.slot];
+            if (insert == nullptr) break;
+            if (lane.kind == AutomationTargetKind::InsertBypass) insert->setBypassed(value > 0.5f);
+            else insert->setParameterAt(lane.param, value, sampleOffset);
+            break;
+        }
+        case AutomationTargetKind::MixerVolume:
+            if (lane.track >= 0 && lane.track < kMaxTracks) {
+                tracks_[lane.track].gain = (std::max)(0.0f, value);
+            }
+            break;
+        case AutomationTargetKind::MixerPan:
+            if (lane.track >= 0 && lane.track < kMaxTracks) {
+                tracks_[lane.track].pan = (std::max)(-1.0f, (std::min)(1.0f, value));
+            }
+            break;
+    }
+}
+
+// Calls emit() for every automation point boundary of the lane inside
+// [from, to). A looping clip repeats its shape every lengthSeconds, so the
+// same point reappears once per cycle; the guard stops a pathological length
+// from spinning.
+template <typename Emit>
+static void forEachBoundary(const AutomationLane& lane, double from, double to, Emit&& emit) {
+    if (lane.lengthSeconds <= 0.0) return;
+    for (int k = 0; k < lane.pointCount; ++k) {
+        const double base = lane.startSeconds + lane.points[k].position * lane.lengthSeconds;
+        if (!lane.loop) {
+            if (base >= from && base < to) emit(base);
+            continue;
+        }
+        double when = base;
+        if (when < from) {
+            const double cycles = std::ceil((from - base) / lane.lengthSeconds);
+            when = base + cycles * lane.lengthSeconds;
+        }
+        for (int guard = 0; when < to && guard < 64; ++guard, when += lane.lengthSeconds) {
+            emit(when);
+        }
+    }
+}
+
+void Mixer::applyAutomation(double seconds, std::uint32_t frames) {
+    const double blockSeconds = static_cast<double>(frames) / sampleRate_;
     for (int i = 0; i < automation_.laneCount; ++i) {
         const auto& lane = automation_.lanes[i];
         float value = 0.0f;
         if (!evaluateAutomation(lane, seconds, value)) continue;
-        switch (lane.kind) {
-            case AutomationTargetKind::Instrument:
-                // The instrument is found by the sequencer, which owns the
-                // channel -> instrument map.
-                sequencer_.setChannelParameter(lane.track, lane.param, value);
-                break;
-            case AutomationTargetKind::Effect:
-            case AutomationTargetKind::InsertBypass: {
-                if (lane.track < 0 || lane.track >= kMaxTracks) break;
-                if (lane.slot < 0 || lane.slot >= kMaxInsertsPerTrack) break;
-                auto* insert = tracks_[lane.track].inserts[lane.slot];
-                if (insert == nullptr) break;
-                if (lane.kind == AutomationTargetKind::InsertBypass) insert->setBypassed(value > 0.5f);
-                else insert->setParameter(lane.param, value);
-                break;
-            }
-            case AutomationTargetKind::MixerVolume:
-                if (lane.track >= 0 && lane.track < kMaxTracks) {
-                    tracks_[lane.track].gain = (std::max)(0.0f, value);
-                }
-                break;
-            case AutomationTargetKind::MixerPan:
-                if (lane.track >= 0 && lane.track < kMaxTracks) {
-                    tracks_[lane.track].pan = (std::max)(-1.0f, (std::min)(1.0f, value));
-                }
-                break;
-        }
+
+        // The value the block starts with, as before.
+        applyLane(lane, value, 0);
+
+        // Then every automation point boundary that falls inside the block,
+        // so a step or a ramp corner lands on its own sample instead of
+        // waiting for the next block. Parameter targets are the ones that can
+        // carry an offset; the others are already block-quantised.
+        if (lane.kind != AutomationTargetKind::Effect) continue;
+        forEachBoundary(lane, seconds, seconds + blockSeconds, [&](double when) {
+            const int offset = static_cast<int>((when - seconds) * sampleRate_);
+            if (offset <= 0 || offset >= static_cast<int>(frames)) return;
+            float at = 0.0f;
+            if (evaluateAutomation(lane, when, at)) applyLane(lane, at, offset);
+        });
     }
 }
 
@@ -402,7 +445,7 @@ void Mixer::render(float* out, std::uint32_t frames, int channels) {
     // so a parameter change applies to the whole block it belongs to. The
     // clock is shared by song and pattern playback, so it is deterministic
     // whichever one is running.
-    applyAutomation(transportSeconds_.load(std::memory_order_relaxed));
+    applyAutomation(transportSeconds_.load(std::memory_order_relaxed), frames);
 
     // Clear only the tracks that could be written this block. Clearing all
     // 128 every time costs more than the clips do at small buffer sizes.

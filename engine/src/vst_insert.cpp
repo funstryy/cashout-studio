@@ -213,6 +213,7 @@ struct VstInsert::Impl {
     // wait on the audio thread.
     struct PendingParam {
         std::atomic<bool> set{false};
+        int offset{0}; // frames into the block; 0 = at its start
         std::uint32_t id{0};
         double value{0.0};
     };
@@ -423,7 +424,12 @@ int VstInsert::latencySamples() const {
     return impl_->processor ? static_cast<int>(impl_->processor->getLatencySamples()) : 0;
 }
 
-void VstInsert::setParameter(std::uint32_t id, double normalised) {    auto& impl = *impl_;
+void VstInsert::setParameter(std::uint32_t id, double normalised) {
+    setParameterAt(id, normalised, 0);
+}
+
+void VstInsert::setParameterAt(std::uint32_t id, double normalised, int sampleOffset) {
+    auto& impl = *impl_;
     // First free slot wins. Dropping a move when 64 are already queued for
     // one block is the right failure: the next block takes it, and a human
     // hand cannot tell.
@@ -432,6 +438,7 @@ void VstInsert::setParameter(std::uint32_t id, double normalised) {    auto& imp
         if (impl.pending[i].set.compare_exchange_strong(expected, false)) {
             impl.pending[i].id = id;
             impl.pending[i].value = normalised;
+            impl.pending[i].offset = sampleOffset;
             impl.pending[i].set.store(true, std::memory_order_release);
             break;
         }
@@ -444,10 +451,14 @@ void VstInsert::setParameter(std::uint32_t id, double normalised) {    auto& imp
 }
 
 void VstInsert::setParameter(int index, float value) {
+    setParameterAt(index, value, 0);
+}
+
+void VstInsert::setParameterAt(int index, float value, int sampleOffset) {
     auto& impl = *impl_;
     if (index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return;
-    setParameter(static_cast<std::uint32_t>(impl.parameterIds[static_cast<std::size_t>(index)]),
-                 static_cast<double>(value));
+    setParameterAt(static_cast<std::uint32_t>(impl.parameterIds[static_cast<std::size_t>(index)]),
+                   static_cast<double>(value), sampleOffset);
 }
 
 void VstInsert::noteOn(int channel, int key, float velocity) {
@@ -646,7 +657,8 @@ void VstInsert::process(float* const* channels, int channelCount, std::uint32_t 
         if (auto* queue = impl.changes.addParameterData(
                 static_cast<ParamID>(impl.pending[i].id), queueIndex)) {
             int32 pointIndex = 0;
-            queue->addPoint(0, impl.pending[i].value, pointIndex);
+            const int offset = (std::max)(0, (std::min)(impl.pending[i].offset, static_cast<int>(frames) - 1));
+            queue->addPoint(offset, impl.pending[i].value, pointIndex);
             haveChanges = true;
             impl.lastChangeId.store(impl.pending[i].id, std::memory_order_relaxed);
         }

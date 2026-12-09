@@ -358,3 +358,25 @@ Gain through `IMidiMapping`.
 Still open: VST instruments in the channel rack do not receive pattern notes
 (only live MIDI on armed tracks reaches inserts), and per-note expression is
 not sent.
+
+## Sample-accurate automation (2026-12-09)
+
+The mixer now evaluates each automation lane at the block start and again at
+every automation point boundary that falls inside the block. Values go through
+`InsertProcessor::setParameterAt (index, value, sampleOffset)`; `VstInsert`
+queues the offset and writes it as the `IParamValueQueue` point's sample offset
+instead of always 0. Native inserts inherit the default, which ignores the
+offset (block-accurate), so their behaviour is unchanged. Looping lanes are
+handled: a boundary repeats once per cycle and each occurrence is placed.
+
+Verified two ways:
+
+- Engine test 27 (core build): a recording insert receives a point at 4 ms on
+  frame 192 of a 256-frame block, not at its start.
+- `scripts/test_vst3_midi.py`: the mini VST3 plugin's own log shows
+  `param 0 0.800000 @192` for the same lane, so the offset survives the whole
+  mixer -> insert -> `IParameterChanges` path.
+
+Note on VST3 semantics: two changes at the same sample offset collapse to the
+last one (`ParameterValueQueue::addPoint` overwrites), so a CC and an
+automation value landing on the same sample cannot both be observed.
