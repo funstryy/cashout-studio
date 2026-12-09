@@ -38,6 +38,7 @@ import PanelFrame from '../../components/editor/PanelFrame.vue'
 import EffectDesigner from '../../components/editor/EffectDesigner.vue'
 import TransportBar from '../../components/editor/TransportBar.vue'
 import MenuBar from '../../components/editor/MenuBar.vue'
+import ProjectSettingsDialog from '../../components/editor/ProjectSettingsDialog.vue'
 import CollabPanel from '../../components/editor/CollabPanel.vue'
 import AudioEnginePanel from '../../components/editor/AudioEnginePanel.vue'
 import MasteringPanel from '../../components/editor/MasteringPanel.vue'
@@ -83,6 +84,7 @@ const recorder = useVoiceRecorder()
 const metronomeOn = ref(false)
 const recordLaneIndex = ref(0)
 const recordError = ref('')
+const projectSettingsOpen = ref(false)
 let metronome: MetronomeHandle | null = null
 const recordStartSecRef = ref(0)
 
@@ -1257,6 +1259,7 @@ function onMenu(id: string) {
     case 'file.open': return void router.push('/editor')
     case 'file.save': return void doSave()
     case 'file.export': return void doExport()
+    case 'file.settings': projectSettingsOpen.value = true; return
     case 'file.close': return void router.push('/editor')
 
     case 'edit.undo': return store.undo()
@@ -1893,6 +1896,23 @@ onBeforeRouteLeave((_to, _from, next) => {
 
     <!-- Recovery: a decision about someone's unsaved work, in the app's own
          language rather than a browser confirm. -->
+    <ProjectSettingsDialog
+      v-if="projectSettingsOpen"
+      :name="store.projectName"
+      :bpm="bpm"
+      :loop="loop"
+      :master="store.project.master"
+      :zoom="store.project.pxPerSecond"
+      :track-count="store.project.lanes.length"
+      :schema-version="store.project.version"
+      @close="projectSettingsOpen = false"
+      @update:name="store.projectName = $event"
+      @update:bpm="bpm = $event"
+      @update:loop="setLoop($event)"
+      @update:master="store.updateMasterSettings($event)"
+      @update:zoom="store.setZoom($event)"
+    />
+
     <DawDialog v-if="recovery" :title="t('editor.recoverTitle')" width="460px" @close="discardRecovery">
       <p class="text-xs leading-relaxed text-text-dim">{{ t('editor.recoverPrompt', { when: recovery.when }) }}</p>
       <template #footer>

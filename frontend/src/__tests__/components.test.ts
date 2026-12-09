@@ -15,7 +15,8 @@ import DawToggle from '../components/shared/daw/DawToggle.vue'
 import TransportBar from '../components/editor/TransportBar.vue'
 import ChannelStrip from '../components/shared/ChannelStrip.vue'
 import PianoRoll from '../components/editor/PianoRoll.vue'
-import { defaultChannelSettings } from '../audio/mixerEngine'
+import ProjectSettingsDialog from '../components/editor/ProjectSettingsDialog.vue'
+import { defaultChannelSettings, defaultMasterSettings } from '../audio/mixerEngine'
 import type { RackChannel } from '../audio/timelineTypes'
 
 function i18n() {
@@ -141,6 +142,49 @@ describe('ChannelStrip', () => {
     const reset = wrapper.findAll('button').find((button) => button.text() === 'Reset')
     await reset!.trigger('click')
     expect(wrapper.emitted('reset')).toHaveLength(1)
+  })
+})
+
+describe('ProjectSettingsDialog', () => {
+  const base = {
+    name: 'Song',
+    bpm: 120,
+    loop: { enabled: false, startSec: 0, endSec: 8 },
+    master: defaultMasterSettings(),
+    zoom: 40,
+    trackCount: 2,
+    schemaVersion: 2,
+  }
+
+  // DawDialog teleports to the body; the stub keeps the content in the
+  // wrapper so it can be queried.
+  const mountDialog = () =>
+    mount(ProjectSettingsDialog, { props: base, global: { ...global, stubs: { teleport: true } } })
+
+  it('emits a renamed project', async () => {
+    const wrapper = mountDialog()
+    await wrapper.get('input[type="text"]').setValue('New name')
+    expect(wrapper.emitted('update:name')?.[0]).toEqual(['New name'])
+  })
+
+  it('emits the loop region when it is enabled', async () => {
+    const wrapper = mountDialog()
+    const toggle = wrapper.findAll('button').find((button) => button.text().includes('Off'))
+    await toggle!.trigger('click')
+    expect(wrapper.emitted('update:loop')?.[0]?.[0]).toMatchObject({ enabled: true, endSec: 8 })
+  })
+
+  it('emits the master volume from its fader', async () => {
+    const wrapper = mountDialog()
+    await wrapper.findAll('input[type="range"]')[0].setValue('0.5')
+    const emitted = wrapper.emitted('update:master')?.[0]?.[0] as { volume: number }
+    expect(emitted.volume).toBeCloseTo(0.5)
+  })
+
+  it('emits the timeline zoom', async () => {
+    const wrapper = mountDialog()
+    await wrapper.findAll('input[type="range"]')[1].setValue('80')
+    expect(wrapper.emitted('update:zoom')?.[0]).toEqual([80])
   })
 })
 

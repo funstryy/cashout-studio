@@ -62,6 +62,8 @@ const menus = () => [
       { id: 'file.save', label: t('menu.save'), keys: 'Ctrl+S', disabled: !props.dirty },
       { id: 'file.export', label: t('menu.export'), keys: 'Ctrl+E' },
       { kind: 'separator' as const },
+      { id: 'file.settings', label: t('menu.projectSettings') },
+      { kind: 'separator' as const },
       { id: 'file.close', label: t('menu.close') },
     ] as Item[],
   },
