@@ -219,13 +219,9 @@ onBeforeUnmount(() => {
         </template>
 
         <template v-else>
-          <button
-            type="button"
-            class="accent-gradient rounded-lg px-2.5 py-1 text-xs font-medium text-white"
-            @click="start(source)"
-          >
+          <DawButton variant="primary" class="px-2.5 py-1 text-xs" @click="start(source)">
             {{ t('midiPanel.recognize') }}
-          </button>
+          </DawButton>
           <span v-if="status?.sources[source].status === 'cancelled'" class="text-xs text-text-dim">{{ t('midiPanel.cancelled') }}</span>
         </template>
 
@@ -238,14 +234,14 @@ onBeforeUnmount(() => {
         </span>
       </div>
 
-      <button
+      <DawButton
         v-if="status && Object.keys(status.urls).length > 0"
-        type="button"
-        class="rounded-lg border border-status-failed/40 px-2.5 py-1 text-xs font-medium text-status-failed"
+        variant="danger"
+        class="px-2.5 py-1 text-xs"
         @click="removeAll"
       >
         {{ t('midiPanel.deleteAll') }}
-      </button>
+      </DawButton>
     </div>
   </div>
 </template>

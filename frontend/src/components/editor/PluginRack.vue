@@ -210,14 +210,14 @@ onBeforeUnmount(() => window.clearTimeout(pollTimer))
           <p v-else-if="loadError" class="px-3 text-xs text-status-failed">{{ loadError }}</p>
           <ul v-else class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             <li v-for="plugin in visible" :key="plugin.path">
-              <button
-                type="button"
-                class="w-full truncate rounded px-2 py-1.5 text-left text-xs transition-colors"
-                :class="selected?.path === plugin.path ? 'bg-accent1/20 text-text' : 'text-text-dim hover:text-text'"
+              <DawButton
+                variant="ghost"
+                class="w-full justify-start truncate px-2 py-1.5 text-left text-xs"
+                :active="selected?.path === plugin.path"
                 @click="select(plugin)"
               >
                 {{ plugin.name }}
-              </button>
+              </DawButton>
             </li>
           </ul>
         </div>

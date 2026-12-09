@@ -23,6 +23,7 @@ import {
 import type { AutomationTarget } from '../../audio/automationModel'
 import type { AutomationClip, AutomationPoint } from '../../audio/timelineTypes'
 import DawButton from '../shared/daw/DawButton.vue'
+import DawSelect from '../shared/daw/DawSelect.vue'
 
 const props = defineProps<{
   clips: AutomationClip[]
@@ -169,9 +170,11 @@ function toggle(clip: AutomationClip, field: 'enabled' | 'loop') {
   <section class="space-y-1.5">
     <!-- Add a clip for any parameter that actually exists -->
     <div class="flex flex-wrap items-center gap-1">
-      <select v-model="targetToAdd" class="min-w-0 flex-1 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text">
-        <option v-for="target in targets" :key="target.id" :value="target.id">{{ target.label }}</option>
-      </select>
+      <DawSelect
+        v-model="targetToAdd"
+        class="min-w-0 flex-1"
+        :options="targets.map((target) => ({ value: target.id, label: target.label }))"
+      />
       <DawButton
         :disabled="!targets.length"
         @click="addClip"
@@ -182,12 +185,11 @@ function toggle(clip: AutomationClip, field: 'enabled' | 'loop') {
     <!-- Clip list -->
     <ul class="max-h-28 space-y-0.5 overflow-y-auto">
       <li v-for="clip in clips" :key="clip.id" class="flex items-center gap-1">
-        <button
-          type="button"
-          class="min-w-0 flex-1 truncate rounded border px-1 py-0.5 text-left text-[10px]"
-          :class="selectedId === clip.id ? 'border-accent1/60 bg-accent1/10 text-text' : 'border-border bg-panel text-text-dim hover:text-text'"
+        <DawButton
+          class="min-w-0 flex-1 justify-start truncate px-1 py-0.5 text-left text-[10px]"
+          :active="selectedId === clip.id"
           @click="emit('select', clip.id); selectedPoint = null"
-        >{{ targetLabel(clip.target) }}</button>
+        >{{ targetLabel(clip.target) }}</DawButton>
         <DawButton class="h-4 w-4 px-0" :active="clip.enabled" @click="toggle(clip, 'enabled')">●</DawButton>
         <DawButton class="h-4 w-4 px-0" :active="clip.loop" @click="toggle(clip, 'loop')">↻</DawButton>
         <DawButton class="h-4 w-4 px-0" @click="duplicateClip(clip)">⧉</DawButton>
@@ -202,14 +204,14 @@ function toggle(clip: AutomationClip, field: 'enabled' | 'loop') {
         <input
           :value="selected.startSec.toFixed(2)"
           type="number" min="0" step="0.25"
-          class="w-14 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
+          class="well w-14 px-1 py-0.5 text-[10px] text-text"
           @change="setClipField(selected, 'startSec', ($event.target as HTMLInputElement).value)"
         />
         <span>{{ t('automation.length') }}</span>
         <input
           :value="selected.lengthSec.toFixed(2)"
           type="number" min="0.05" step="0.25"
-          class="w-14 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
+          class="well w-14 px-1 py-0.5 text-[10px] text-text"
           @change="setClipField(selected, 'lengthSec', ($event.target as HTMLInputElement).value)"
         />
         <span class="ml-auto tabular-nums text-text-faint">{{ selected.points.length }} pts</span>
@@ -249,25 +251,25 @@ function toggle(clip: AutomationClip, field: 'enabled' | 'loop') {
         <input
           :value="selected.points[selectedPoint].position.toFixed(2)"
           type="number" min="0" max="1" step="0.01"
-          class="w-14 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
+          class="well w-14 px-1 py-0.5 text-[10px] text-text"
           @change="setPointField(selected, 'position', ($event.target as HTMLInputElement).value)"
         />
         <input
           :value="selected.points[selectedPoint].value.toFixed(2)"
           type="number" min="0" max="1" step="0.01"
-          class="w-14 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
+          class="well w-14 px-1 py-0.5 text-[10px] text-text"
           @change="setPointField(selected, 'value', ($event.target as HTMLInputElement).value)"
         />
-        <select
-          :value="selected.points[selectedPoint].curve"
-          class="rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
-          @change="setCurve(selected, ($event.target as HTMLSelectElement).value as AutomationPoint['curve'])"
-        >
-          <option value="step">{{ t('automation.step') }}</option>
-          <option value="linear">{{ t('automation.linear') }}</option>
-          <option value="smooth">{{ t('automation.smooth') }}</option>
-        </select>
-        <button type="button" class="key h-4 px-1 text-[9px] text-status-failed" @click="removePointAt(selected, selectedPoint)">✕</button>
+        <DawSelect
+          :model-value="selected.points[selectedPoint].curve"
+          :options="[
+            { value: 'step', label: t('automation.step') },
+            { value: 'linear', label: t('automation.linear') },
+            { value: 'smooth', label: t('automation.smooth') },
+          ]"
+          @update:model-value="setCurve(selected, $event as AutomationPoint['curve'])"
+        />
+        <DawButton variant="danger" class="h-4 px-1 text-[9px]" @click="removePointAt(selected, selectedPoint)">✕</DawButton>
       </div>
       <p v-else class="text-[9px] text-text-faint">{{ t('automation.hint') }}</p>
     </div>

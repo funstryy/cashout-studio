@@ -15,6 +15,7 @@ import { useI18n } from 'vue-i18n'
 import { curvePolyline, moveClip, resizeClip } from '../../audio/automationModel'
 import type { AutomationTarget } from '../../audio/automationModel'
 import type { AutomationClip } from '../../audio/timelineTypes'
+import DawButton from '../shared/daw/DawButton.vue'
 
 const props = defineProps<{
   clips: AutomationClip[]
@@ -79,13 +80,12 @@ function onUp() {
     <div class="flex h-12 w-56 shrink-0 items-center gap-1 border-r border-black px-1.5">
       <span class="engraved text-[9px] uppercase tracking-wider text-text-faint">{{ t('automation.lane') }}</span>
       <span class="flex-1"></span>
-      <button
-        type="button"
-        class="key h-4 px-1 text-[10px]"
+      <DawButton
+        class="h-4 px-1 text-[10px]"
         :title="t('automation.add')"
         :disabled="!targets.length"
         @click="emit('add')"
-      >+</button>
+      >+</DawButton>
     </div>
 
     <div class="relative min-h-12 flex-1" :style="{ minWidth: `${widthPx}px` }">
@@ -102,7 +102,7 @@ function onUp() {
         <div class="flex items-center gap-1 px-1 text-[9px] text-text-dim">
           <span class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ background: clip.enabled ? 'var(--color-accent1)' : 'var(--color-text-faint)' }"></span>
           <span class="min-w-0 flex-1 truncate">{{ label(clip) }}</span>
-          <button type="button" class="shrink-0 text-text-faint hover:text-status-failed" @pointerdown.stop @click.stop="emit('remove', clip.id)">✕</button>
+          <DawButton variant="danger" class="h-3 shrink-0 px-0.5 text-[9px]" @pointerdown.stop @click.stop="emit('remove', clip.id)">✕</DawButton>
         </div>
         <svg class="min-h-0 w-full flex-1" viewBox="0 0 1 1" preserveAspectRatio="none">
           <polyline

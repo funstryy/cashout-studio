@@ -80,10 +80,9 @@ const clock = computed(() => {
   <div class="rack-strip flex flex-wrap items-center gap-2 border border-border px-2 py-1.5">
     <!-- Transport -->
     <div class="flex items-center gap-1">
-      <button
-        type="button"
-        class="key flex h-8 w-9 items-center justify-center"
-        :class="playing ? 'key-on' : ''"
+      <DawButton
+        class="h-8 w-9"
+        :active="playing"
         :title="t('editor.play')"
         @click="playing ? emit('pause') : emit('play')"
       >
@@ -91,28 +90,23 @@ const clock = computed(() => {
           <path v-if="!playing" d="M8 5v14l11-7z" fill="currentColor" />
           <path v-else d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor" />
         </svg>
-      </button>
-      <button
-        type="button"
-        class="key flex h-8 w-9 items-center justify-center"
-        :title="t('editor.stop')"
-        @click="emit('stop')"
-      >
+      </DawButton>
+      <DawButton class="h-8 w-9" :title="t('editor.stop')" @click="emit('stop')">
         <svg viewBox="0 0 24 24" class="h-3.5 w-3.5"><rect x="6" y="6" width="12" height="12" fill="currentColor" /></svg>
-      </button>
+      </DawButton>
       <!-- Record is the one key with its own lamp colour. Armed is the lamp
            at half brightness, which is what "ready, not running" looks like
            on a desk. -->
-      <button
-        type="button"
-        class="key flex h-8 w-9 items-center justify-center"
-        :class="recording ? 'key-on breathe' : armed ? 'key-on opacity-70' : 'hover:text-status-failed'"
-        style="--key-accent: var(--color-status-failed)"
+      <DawButton
+        class="h-8 w-9"
+        :class="recording ? 'breathe' : armed ? 'opacity-70' : 'hover:text-status-failed'"
+        :active="recording || armed"
+        accent="var(--color-status-failed)"
         :title="t('editor.record')"
         @click="emit('record')"
       >
         <svg viewBox="0 0 24 24" class="h-3.5 w-3.5"><circle cx="12" cy="12" r="6" fill="currentColor" /></svg>
-      </button>
+      </DawButton>
     </div>
 
     <!-- Clock. The one thing on this bar meant to be read from across the

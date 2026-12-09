@@ -277,10 +277,9 @@ onBeforeUnmount(() => preview?.pause())
                 class="border-b border-black/60 last:border-0"
               >
                 <td class="w-8 py-1 pl-2">
-                  <button
-                    type="button"
-                    class="key flex h-5 w-5 items-center justify-center"
-                    :class="previewing === track.id ? 'key-on' : ''"
+                  <DawButton
+                    class="h-5 w-5 px-0"
+                    :active="previewing === track.id"
                     :title="t('waveformPlayer.play')"
                     @click="togglePreview(track.id)"
                   >

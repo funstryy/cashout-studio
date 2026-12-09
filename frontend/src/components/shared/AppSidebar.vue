@@ -18,6 +18,8 @@ import { useRoute } from 'vue-router'
 import { useOrchestratorStore } from '../../stores/orchestrator'
 import { useEditionStore } from '../../stores/edition'
 import PreferencesDialog from './PreferencesDialog.vue'
+import DawButton from './daw/DawButton.vue'
+import DawSelect from './daw/DawSelect.vue'
 import { MODEL_LABELS, useModelSwitch } from '../../composables/useModelSwitch'
 import { setLocale, currentLocale, type LocaleCode } from '../../i18n'
 import type { ModelId, ModelRuntimeStatus } from '../../types'
@@ -137,8 +139,8 @@ const LOCALES: { code: LocaleCode; label: string }[] = [
   { code: 'ru', label: 'Русский' },
 ]
 
-function onLocaleChange(e: Event) {
-  setLocale((e.target as HTMLSelectElement).value as LocaleCode)
+function onLocaleChange(code: string) {
+  setLocale(code as LocaleCode)
 }
 </script>
 
@@ -224,11 +226,11 @@ function onLocaleChange(e: Event) {
       <p v-if="!collapsed" class="engraved px-1.5 pb-1.5 text-[9px] font-semibold uppercase text-text-faint">
         {{ t('nav.engines') }}
       </p>
-      <button
+      <DawButton
         v-for="id in MODEL_IDS"
         :key="id"
-        type="button"
-        class="nav-slot flex w-full items-center gap-2.5 px-2.5 py-1 text-left text-[11px] text-text-dim hover:text-text"
+        variant="ghost"
+        class="w-full justify-start gap-2.5 px-2.5 py-1 text-left text-[11px]"
         :title="`${MODEL_LABELS[id]} · ${t(STATUS_LABEL_KEYS[statusOf(id)])}`"
         @click="onSelect(id)"
       >
@@ -237,7 +239,7 @@ function onLocaleChange(e: Event) {
         <span v-if="!collapsed" class="shrink-0 text-[10px] text-text-faint">
           {{ t(STATUS_LABEL_KEYS[statusOf(id)]) }}
         </span>
-      </button>
+      </DawButton>
       <p
         v-if="!collapsed && !anyRunning"
         class="px-1.5 pt-1 text-[10px] leading-snug text-text-faint"
@@ -254,33 +256,22 @@ function onLocaleChange(e: Event) {
 
     <!-- Footer -->
     <div class="divider-engraved flex items-center gap-1 px-2 py-2">
-      <select
+      <DawSelect
         v-if="!collapsed"
-        :value="currentLocale()"
-        class="well min-w-0 flex-1 px-1.5 py-1 text-[11px] text-text-dim"
-        @change="onLocaleChange"
-      >
-        <option v-for="locale in LOCALES" :key="locale.code" :value="locale.code">{{ locale.label }}</option>
-      </select>
-      <button
-        type="button"
-        class="key p-1.5"
-        :title="t('preferences.title')"
-        @click="preferencesOpen = true"
-      >
+        class="min-w-0 flex-1 text-text-dim"
+        :model-value="currentLocale()"
+        :options="LOCALES.map((locale) => ({ value: locale.code, label: locale.label }))"
+        @update:model-value="onLocaleChange"
+      />
+      <DawButton class="p-1.5" :title="t('preferences.title')" @click="preferencesOpen = true">
         <svg viewBox="0 0 24 24" class="h-4 w-4" aria-hidden="true">
           <path
             d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4-.2 1.7 2 1.5-2 3.4-2.3-.9a7 7 0 0 1-1.5.9l-.3 2.4h-4l-.3-2.4a7 7 0 0 1-1.5-.9l-2.3.9-2-3.4 2-1.5L3 12l.2-1.7-2-1.5 2-3.4 2.3.9c.5-.4 1-.7 1.5-.9l.3-2.4h4l.3 2.4c.5.2 1 .5 1.5.9l2.3-.9 2 3.4-2 1.5z"
             fill="currentColor"
           />
         </svg>
-      </button>
-      <button
-        type="button"
-        class="key p-1.5"
-        :title="collapsed ? t('nav.expand') : t('nav.collapse')"
-        @click="toggleCollapsed"
-      >
+      </DawButton>
+      <DawButton class="p-1.5" :title="collapsed ? t('nav.expand') : t('nav.collapse')" @click="toggleCollapsed">
         <svg viewBox="0 0 24 24" class="h-4 w-4" aria-hidden="true">
           <path
             :d="collapsed ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'"
@@ -291,7 +282,7 @@ function onLocaleChange(e: Event) {
             stroke-linejoin="round"
           />
         </svg>
-      </button>
+      </DawButton>
     </div>
   </aside>
   <PreferencesDialog v-if="preferencesOpen" @close="preferencesOpen = false" />
