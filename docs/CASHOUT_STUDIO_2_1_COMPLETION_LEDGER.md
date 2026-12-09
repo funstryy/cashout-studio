@@ -32,7 +32,7 @@ COMPLETE.
 | Editions | AUTOMATED TESTED | `backend/app/edition.py`, `installer/` | `scripts/test_editions.py` | e52fd1d |
 | Offline operation | AUTOMATED TESTED with outbound HTTP blocked; a physically disconnected desktop run is a manual step | `scripts/verify_offline.py`, `docs/V2_1_OFFLINE_VERIFICATION.md` | 9/9 checks: app served, project save/reopen, native render (synth+effect+automation) WAV rms 0.0014, MIDI devices, edition | this commit |
 | Performance benchmarks | IMPLEMENTED and MEASURED on the development machine; low-end target not available | `engine/tests/engine_bench.cpp`, `docs/V2_1_BENCHMARKS.md` | 16 tracks 223×, 16 tracks × 4 effects 19.7×, 32-voice synth 87.6× real time | f81ab18 |
-| Installer | IMPLEMENTED (Core, 2.0.0) | `installer/`, `build_installer.py` | Core built; not rebuilt after engine changes | e52fd1d |
+| Installer | IMPLEMENTED (Core, 2.0.0) | `installer/`, `build_installer.py`, `build_dist.py` | Core rebuilt this session: 33.0 MB installer / 41.1 MB payload, including the VST3-enabled `cashout_engine.exe` (packaging fix `3d1c94a`) | 980bfef |
 
 ## Test totals at this ledger
 
@@ -77,7 +77,7 @@ About, export, recording panel, projects page, Home panels, automation editor,
 TransportBar controls, Mixer strip and insert controls, FileBrowser controls,
 playlist toolbar and PageFrame.
 
-Latest verified commit: `b79a6db` (branch `feature/cashout-studio-2.1`).
+Latest verified code commit: `980bfef` (branch `feature/cashout-studio-2.1`).
 
 This session's commits:
 
@@ -91,6 +91,8 @@ This session's commits:
   `1179bf1`; it is in the protected-AI manifest.
 - Docs: UI sweep `e081fe1`, LYNX VST3 audit `602cfc6`, in-app visual QA
   `ca156b6`.
+- Build: Home preview tag fix `5d9e11e`, installer now ships the native engine
+  `3d1c94a`, legacy app header `980bfef`.
 
 Next open work: project settings (area 17), deep interaction QA on a populated
 project, installer rebuild, and the owner/hardware/payload-blocked items.
