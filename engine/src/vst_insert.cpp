@@ -363,6 +363,33 @@ std::string VstInsert::vtableModule() const {
 #endif
 }
 
+std::string VstInsert::vtableEntry(int index) const {
+#if defined(_WIN32)
+    auto& impl = *impl_;
+    if (!impl.controller || index < 0) return {};
+    void** vtable = *reinterpret_cast<void***>(impl.controller.get());
+    void* entry = vtable[index];
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(entry), &module) || module == nullptr) {
+        return "unknown";
+    }
+    wchar_t path[MAX_PATH]{};
+    if (GetModuleFileNameW(module, path, MAX_PATH) == 0) return "unknown";
+    std::wstring wide(path);
+    std::string text(wide.begin(), wide.end());
+    const std::size_t slash = text.find_last_of("\\/");
+    const std::string name = slash == std::string::npos ? text : text.substr(slash + 1);
+    const auto offset = reinterpret_cast<std::uintptr_t>(entry) - reinterpret_cast<std::uintptr_t>(module);
+    char hex[32];
+    std::snprintf(hex, sizeof(hex), "+0x%llx", static_cast<unsigned long long>(offset));
+    return name + hex;
+#else
+    (void) index;
+    return {};
+#endif
+}
+
 int VstInsert::componentParameterCount() const {
     auto& impl = *impl_;
     if (!impl.component) return -1;

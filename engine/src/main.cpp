@@ -1217,6 +1217,8 @@ std::string Engine::handle(const std::string& line) {
             .field("before", before)
             .field("after", after)
             .field("vtableModule", vst->vtableModule())
+            .field("slot0", vst->vtableEntry(0))
+            .field("slot8", vst->vtableEntry(8))
             .closeObject();
         return w.str();
     }

@@ -146,12 +146,24 @@ Runtime vtable ownership (which module contains the controller's vtable):
 | Thorus | `Thorus.vst3` |
 
 Both are genuine plugin-owned interface objects - the pointer is not
-misrouted. The commercial plugin's own code therefore returns 0 for
-`getParameterCount` and ignores `setParamNormalized(0)`. Remaining hypotheses:
-a vtable slot mismatch (despite VST3's append-only interface rule) or
-plugin-specific lazy parameter creation. Next: compare the resolved slot
-addresses against the SDK header's declaration order, or build the host with
-MSVC.
+misrouted.
+
+Slot comparison, with slot 8 derived from the SDK header order
+(FUnknown 0-2, IPluginBase 3-4, IEditController: setComponentState 5,
+setState 6, getState 7, getParameterCount 8):
+
+| Plugin | slot 0 (queryInterface) | slot 8 (getParameterCount) | count |
+|---|---|---|---:|
+| Cashout Mini Test | `cashout_mini_test.vst3+0x4280` | `cashout_mini_test.vst3+0x49f0` | 1 |
+| Thorus | `Thorus.vst3+0x8e19e0` | `Thorus.vst3+0x8b9570` | 0 |
+
+Slot 8 is a distinct, plugin-owned function in both, so the layout follows
+the SDK declaration order and the call is landing on the right method. That
+weakens the ABI-mismatch hypothesis: the commercial controller's own code
+returns 0 for its parameter count in this host context (and ignores
+`setParamNormalized(0)`), while the MinGW plugin's controller works through
+the same host calls. The remaining explanation is plugin-specific
+initialization/state requirements, not a Cashout vtable bug.
 
 One more discriminator, now in the load reply: the component cast to
 `IEditController`. It returns -1 for the commercial plugins, i.e. they are

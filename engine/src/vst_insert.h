@@ -67,6 +67,8 @@ public:
     /** Which module owns the controller's vtable (Windows). Diagnostic for
      *  the ABI investigation: it should be the plugin's own .vst3 module. */
     std::string vtableModule() const;
+    /** Which module owns vtable entry `index`, with its offset (Windows). */
+    std::string vtableEntry(int index) const;
 
 private:
     VstInsert();
