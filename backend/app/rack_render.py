@@ -24,6 +24,35 @@ from . import db, native_engine
 _TRACK_URL = re.compile(r"/api/tracks/(\d+)/audio")
 _MAX_SECONDS = 600.0
 
+# Cashout's instrument parameter names -> the engine's InstrumentParam indices.
+_INSTRUMENT_PARAMS = {
+    "waveform": 0,
+    "octave": 1,
+    "detuneCents": 2,
+    "attack": 3,
+    "decay": 4,
+    "sustain": 5,
+    "release": 6,
+    "cutoff": 7,
+    "resonance": 8,
+    "filterType": 9,
+    "gain": 10,
+    "pitchSemitones": 11,
+}
+
+# Web insert effect -> (native effect id, {web parameter: native index}).
+# The two libraries are not the same set, so anything absent here is reported
+# instead of being silently dropped.
+_EFFECT_MAP: dict[str, tuple[str, dict[str, int]]] = {
+    "filter": ("filter", {"freq": 0, "q": 1, "type": 2}),
+    "drive": ("distortion", {"amount": 0, "mix": 1}),
+    "delay": ("delay", {"time": 0, "feedback": 1, "mix": 2}),
+    "reverb": ("reverb", {"size": 0, "mix": 1}),
+    "compressor": ("compressor", {"threshold": 0, "ratio": 1, "attack": 2, "release": 3}),
+    "chorus": ("chorus", {"rate": 0, "depth": 1, "mix": 2}),
+    "pan": ("stereo", {"pan": 1}),
+}
+
 
 def _sanitize(name: str) -> str:
     keep = [c if (c.isalnum() or c in "-_ ") else "_" for c in name]
@@ -93,15 +122,17 @@ def sync_rack(rack: dict, bpm: float) -> dict:
         if index >= 128:
             break
         settings = channel.get("settings") or {}
+        instrument = channel.get("instrument") or {}
+        is_synth = instrument.get("kind") == "synth"
         track_id = track_id_from_url(str(channel.get("sourceUrl") or ""))
         row = db.get_track(track_id) if track_id is not None else None
         path = Path(row["audio_path"]) if row else None
-        if path is None or not path.is_file():
+
+        # The synth needs no sample; the sampler does.
+        if not is_synth and (path is None or not path.is_file()):
             missing.append(str(channel.get("name") or f"Channel {index}"))
             continue
 
-        buffer_id = f"rack-{index}"
-        _must(engine.call(cmd="load", id=buffer_id, path=str(path)), "load the sample")
         _must(
             engine.call(
                 cmd="track", index=index,
@@ -113,13 +144,35 @@ def sync_rack(rack: dict, bpm: float) -> dict:
             ),
             "set the channel strip",
         )
-        _must(
-            engine.call(
-                cmd="rackChannel", channel=index, id=buffer_id, mixerTrack=index,
-                gain=1.0, pan=0.0, enabled=channel.get("enabled", True) is not False,
-            ),
-            "assign the instrument",
-        )
+
+        if is_synth:
+            _must(
+                engine.call(
+                    cmd="rackSynth", channel=index, mixerTrack=index,
+                    gain=1.0, pan=0.0, enabled=channel.get("enabled", True) is not False,
+                ),
+                "assign the synth",
+            )
+        else:
+            buffer_id = f"rack-{index}"
+            _must(engine.call(cmd="load", id=buffer_id, path=str(path)), "load the sample")
+            _must(
+                engine.call(
+                    cmd="rackChannel", channel=index, id=buffer_id, mixerTrack=index,
+                    gain=1.0, pan=0.0, enabled=channel.get("enabled", True) is not False,
+                ),
+                "assign the instrument",
+            )
+
+        # The saved instrument state is replayed onto the fresh instrument.
+        for name, value in instrument.items():
+            if name == "kind" or name not in _INSTRUMENT_PARAMS:
+                continue
+            _must(
+                engine.call(cmd="instrumentParam", channel=index,
+                            param=_INSTRUMENT_PARAMS[name], value=float(value)),
+                "set an instrument parameter",
+            )
         playable.append((index, channel))
 
     _must(engine.call(cmd="patternConfig", stepsPerBar=steps_per_bar, bars=bars, swing=swing), "configure the pattern")
@@ -152,7 +205,39 @@ def sync_rack(rack: dict, bpm: float) -> dict:
     }
 
 
-def render_rack(rack: dict, bpm: float, repeats: int = 1, title: str = "Pattern") -> dict:
+def apply_lane_effects(lanes: list[dict]) -> dict:
+    """Rebuilds each lane's saved insert chain in the native mixer.
+
+    The Web insert library and the native effect library are not the same
+    set; what has no counterpart is reported, not silently omitted.
+    """
+    engine = native_engine.engine
+    count = 0
+    unsupported: list[str] = []
+    for lane_index, lane in enumerate(lanes or []):
+        for slot, effect in enumerate(lane.get("liveInserts") or []):
+            kind = str(effect.get("kind") or "")
+            mapped = _EFFECT_MAP.get(kind)
+            if mapped is None:
+                unsupported.append(kind)
+                continue
+            native_kind, params = mapped
+            _must(engine.call(cmd="insertNative", track=lane_index, slot=slot, kind=native_kind), "create an effect")
+            for key, value in (effect.get("values") or {}).items():
+                if key in params:
+                    _must(
+                        engine.call(cmd="insertParam", track=lane_index, slot=slot,
+                                    param=params[key], value=float(value)),
+                        "set an effect parameter",
+                    )
+            if effect.get("bypassed"):
+                engine.call(cmd="insertBypass", track=lane_index, slot=slot, bypass=True)
+            count += 1
+    return {"effects": count, "unsupportedEffects": unsupported}
+
+
+def render_rack(rack: dict, bpm: float, repeats: int = 1, title: str = "Pattern",
+                lanes: list[dict] | None = None) -> dict:
     """Programs the pattern, renders it offline and adds the WAV to the library."""
     if not rack.get("channels"):
         raise ValueError("the rack has no channels")
@@ -162,6 +247,7 @@ def render_rack(rack: dict, bpm: float, repeats: int = 1, title: str = "Pattern"
     seconds = min(_MAX_SECONDS, (60.0 / bpm) * 4.0 * bars * max(1, repeats))
 
     summary = sync_rack(rack, bpm)
+    summary.update(apply_lane_effects(lanes or []))
 
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     target = db.model_dir("upload") / f"{stamp}_{_sanitize(title)}.wav"

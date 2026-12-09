@@ -150,7 +150,7 @@ void Mixer::drainCommands() {
                 break;
             }
             case CommandType::RackChannel: {
-                sequencer_.setChannel(command.track, command.buffer, command.gain, command.pan,
+                sequencer_.setChannel(command.track, command.instrument, command.gain, command.pan,
                                       command.slot, command.flagA);
                 break;
             }
@@ -169,6 +169,31 @@ void Mixer::drainCommands() {
             }
             case CommandType::RackTransport: {
                 sequencer_.setPlaying(command.flagA);
+                break;
+            }
+            case CommandType::RackParam: {
+                sequencer_.setChannelParameter(command.track, command.paramIndex,
+                                               static_cast<float>(command.value));
+                break;
+            }
+            case CommandType::InsertParameter: {
+                InsertProcessor* insert = nullptr;
+                if (command.track < 0) {
+                    insert = command.slot >= 0 && command.slot < kMaxInsertsPerTrack ? masterInserts_[command.slot] : nullptr;
+                } else if (command.track < kMaxTracks && command.slot >= 0 && command.slot < kMaxInsertsPerTrack) {
+                    insert = tracks_[command.track].inserts[command.slot];
+                }
+                if (insert != nullptr) insert->setParameter(command.paramIndex, static_cast<float>(command.value));
+                break;
+            }
+            case CommandType::InsertBypass: {
+                InsertProcessor* insert = nullptr;
+                if (command.track < 0) {
+                    insert = command.slot >= 0 && command.slot < kMaxInsertsPerTrack ? masterInserts_[command.slot] : nullptr;
+                } else if (command.track < kMaxTracks && command.slot >= 0 && command.slot < kMaxInsertsPerTrack) {
+                    insert = tracks_[command.track].inserts[command.slot];
+                }
+                if (insert != nullptr) insert->setBypassed(command.flagA);
                 break;
             }
             case CommandType::None:

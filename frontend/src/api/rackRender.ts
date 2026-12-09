@@ -1,5 +1,5 @@
 import { apiJson } from './http'
-import type { ChannelRack } from '../audio/timelineTypes'
+import type { ChannelRack, TimelineLane } from '../audio/timelineTypes'
 
 export interface RackRenderResult {
   id: number
@@ -19,6 +19,7 @@ export interface RackRenderResult {
  */
 export function renderRackNative(payload: {
   rack: ChannelRack
+  lanes?: TimelineLane[]
   bpm: number
   repeats: number
   title: string

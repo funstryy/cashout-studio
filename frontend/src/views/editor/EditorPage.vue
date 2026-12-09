@@ -325,6 +325,7 @@ async function bounceRackNative(repeats: number): Promise<void> {
     const title = `${store.projectName} · ${t('rack.title')}`
     const result = await renderRackNative({
       rack: rack.value,
+      lanes: store.project.lanes,
       bpm: projectBpm(store.project),
       repeats,
       title,

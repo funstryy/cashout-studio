@@ -59,6 +59,28 @@ export interface TimelineLane {
 }
 
 /**
+ * A rack channel's native instrument, saved with the project.
+ *
+ * The engine is stateless between runs: this is what lets a reopened project
+ * rebuild the same instrument instead of falling back to a default.
+ */
+export interface NativeInstrumentState {
+  kind: 'sampler' | 'synth'
+  waveform?: number
+  octave?: number
+  detuneCents?: number
+  attack?: number
+  decay?: number
+  sustain?: number
+  release?: number
+  cutoff?: number
+  resonance?: number
+  filterType?: number
+  gain?: number
+  pitchSemitones?: number
+}
+
+/**
  * One note in a channel's piano roll.
  *
  * Positions are in steps rather than seconds, deliberately: a pattern has to
@@ -116,6 +138,8 @@ export interface RackChannel {
   stepVelocity?: number[]
   /** A disabled channel is silent and costs nothing - it is not built at all. */
   enabled?: boolean
+  /** The native instrument this channel plays. Absent = the default sampler. */
+  instrument?: NativeInstrumentState
 }
 
 export const MIDDLE_C = 60

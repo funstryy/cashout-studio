@@ -32,6 +32,11 @@ public:
     virtual void process(float* const* channels, int channelCount, std::uint32_t frames) = 0;
     virtual void reset(double sampleRate, std::uint32_t maxFrames) = 0;
     virtual const char* name() const = 0;
+    // Optional control surface. The VST3 bridge leaves these alone; native
+    // effects implement them. Called from the command drain, on the audio
+    // thread, so they must stay allocation-free.
+    virtual void setParameter(int index, float value) { (void) index; (void) value; }
+    virtual void setBypassed(bool bypassed) { (void) bypassed; }
 };
 
 constexpr int kMaxTracks = 128;
@@ -50,11 +55,14 @@ enum class CommandType : std::uint8_t {
     SetLoop,
     SetMaster,
     SetTempo,
-    RackChannel,     // a channel's sampler instrument: track, buffer, gain, pan, enabled
+    RackChannel,     // a channel's instrument: track, instrument, mixerTrack, gain, pan, enabled
     PatternNote,     // track = channel, noteStep, noteKey, gain = velocity, noteLength
     PatternClear,    // track = channel, or -1 for every channel
     PatternConfig,   // track = stepsPerBar, slot = bars, value = swing
     RackTransport,   // flagA = playing
+    RackParam,       // track = channel, paramIndex, value
+    InsertParameter, // track (-1 master), slot, paramIndex, value
+    InsertBypass,    // track (-1 master), slot, flagA
 };
 
 // Deliberately trivially copyable and pointer-only: this crosses to the
@@ -65,6 +73,10 @@ struct Command {
     int slot{0};
     std::int64_t clipId{0};
     const AudioBuffer* buffer{nullptr};
+    /** Instrument for RackChannel commands (owned by the engine's control side). */
+    Instrument* instrument{nullptr};
+    /** Parameter index for RackParam / InsertParameter. */
+    int paramIndex{0};
     InsertProcessor* insert{nullptr};
     std::int64_t startFrame{0};
     std::int64_t trimStartFrame{0};

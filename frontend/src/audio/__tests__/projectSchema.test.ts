@@ -64,4 +64,35 @@ describe('migrateProject', () => {
     expect(() => migrateProject(null)).not.toThrow()
     expect(migrateProject('nonsense').lanes).toEqual([])
   })
+
+  it('keeps native instrument and live insert state across a save and reopen', () => {
+    const stored = {
+      version: 2,
+      lanes: [{
+        id: 'lane-1',
+        name: 'Lead',
+        clips: [],
+        settings: {},
+        liveInserts: [
+          { id: 'fx-1', kind: 'filter', values: { freq: 800, q: 2, type: 1 } },
+        ],
+      }],
+      master: {},
+      rack: {
+        channels: [{
+          id: 'ch-1',
+          name: 'Lead',
+          sourceUrl: '/api/tracks/1/audio',
+          steps: [],
+          settings: {},
+          instrument: { kind: 'synth', waveform: 2, cutoff: 2500, release: 0.4 },
+        }],
+        stepsPerBar: 16,
+        bars: 1,
+      },
+    }
+    const reopened = migrateProject(JSON.parse(JSON.stringify(stored)))
+    expect(reopened.lanes[0].liveInserts).toEqual(stored.lanes[0].liveInserts)
+    expect(reopened.rack!.channels[0].instrument).toEqual(stored.rack.channels[0].instrument)
+  })
 })

@@ -122,6 +122,42 @@ class RackRenderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rack_render.render_rack({"channels": []}, 120)
 
+    def test_synth_channel_needs_no_sample(self) -> None:
+        rack = {
+            "channels": [{
+                "id": "s1", "name": "Lead", "sourceUrl": "",
+                "steps": [False] * 4, "settings": {},
+                "instrument": {"kind": "synth", "waveform": 2, "cutoff": 2500},
+                "notes": [{"id": "n1", "start": 0, "key": 60, "velocity": 1, "length": 1}],
+                "mode": "notes",
+            }],
+            "stepsPerBar": 4, "bars": 1,
+        }
+        result = rack_render.render_rack(rack, 120, 1, "Synth")
+        kinds = [call["cmd"] for call in self.calls]
+        self.assertIn("rackSynth", kinds)
+        self.assertNotIn("load", kinds)
+        params = {call["param"] for call in self.calls if call["cmd"] == "instrumentParam"}
+        self.assertEqual(params, {0, 7})  # waveform, cutoff
+        self.assertEqual(result["channels"], 1)
+
+    def test_lane_effects_are_rebuilt_and_reported(self) -> None:
+        lanes = [{
+            "id": "l1",
+            "liveInserts": [
+                {"id": "e1", "kind": "filter", "values": {"freq": 800, "q": 2, "type": 1}},
+                {"id": "e2", "kind": "gain", "values": {"gain": 0.5}},
+            ],
+        }]
+        result = rack_render.render_rack(rack_document("/api/tracks/1/audio"), 120, 1, "Test", lanes)
+        native = [call for call in self.calls if call["cmd"] == "insertNative"]
+        self.assertEqual(len(native), 1)
+        self.assertEqual(native[0]["kind"], "filter")
+        params = {(call["param"], call["value"]) for call in self.calls if call["cmd"] == "insertParam"}
+        self.assertEqual(params, {(0, 800.0), (1, 2.0), (2, 1.0)})
+        self.assertEqual(result["effects"], 1)
+        self.assertEqual(result["unsupportedEffects"], ["gain"])
+
 
 if __name__ == "__main__":
     unittest.main()

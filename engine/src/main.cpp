@@ -29,6 +29,8 @@
 #include "device.h"
 #include "json.h"
 #include "flp_import.h"
+#include "instrument.h"
+#include "effects.h"
 #include "dsp.h"
 #include "mastering.h"
 #include "mixer.h"
@@ -65,6 +67,11 @@ private:
     // this thread and never mutated once published.
     std::map<std::string, AudioBufferPtr> originals_;
     std::map<std::string, AudioBufferPtr> prepared_;
+    // Instruments and native effects outlive a channel or slot being cleared:
+    // the audio thread may still be reading one when the command that detaches
+    // it is drained, so the control side keeps them until the engine exits.
+    std::vector<std::unique_ptr<Instrument>> instruments_;
+    std::vector<std::unique_ptr<InsertProcessor>> nativeInserts_;
 #if CASHOUT_ENGINE_VST3
     std::vector<std::unique_ptr<VstInsert>> inserts_;
 #endif
@@ -439,14 +446,94 @@ std::string Engine::handle(const std::string& line) {
         const std::string id = text("id");
         auto it = prepared_.find(id);
         if (it == prepared_.end()) return reply(false, "load the sample first (load id path)");
+        auto instrument = std::unique_ptr<Instrument>(createInstrument(InstrumentKind::Sampler, it->second.get()));
+        const auto rate = device_.status().sampleRate;
+        instrument->prepare(rate > 0 ? rate : 48000.0);
+
         Command c;
         c.type = CommandType::RackChannel;
         c.track = static_cast<int>(integer("channel", 0));
         c.slot = static_cast<int>(integer("mixerTrack", -1));
-        c.buffer = it->second.get();
+        c.instrument = instrument.get();
         c.gain = static_cast<float>(number("gain", 1.0));
         c.pan = static_cast<float>(number("pan", 0.0));
         c.flagA = flag("enabled", true);
+        instruments_.push_back(std::move(instrument));
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "rackSynth") {
+        // The native synthesizer: no sample, its own oscillators, envelope
+        // and filter. Parameters arrive afterwards as instrumentParam.
+        auto instrument = std::unique_ptr<Instrument>(createInstrument(InstrumentKind::Synth, nullptr));
+        const auto rate = device_.status().sampleRate;
+        instrument->prepare(rate > 0 ? rate : 48000.0);
+
+        Command c;
+        c.type = CommandType::RackChannel;
+        c.track = static_cast<int>(integer("channel", 0));
+        c.slot = static_cast<int>(integer("mixerTrack", -1));
+        c.instrument = instrument.get();
+        c.gain = static_cast<float>(number("gain", 1.0));
+        c.pan = static_cast<float>(number("pan", 0.0));
+        c.flagA = flag("enabled", true);
+        instruments_.push_back(std::move(instrument));
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "instrumentParam") {
+        Command c;
+        c.type = CommandType::RackParam;
+        c.track = static_cast<int>(integer("channel", 0));
+        c.paramIndex = static_cast<int>(integer("param", 0));
+        c.value = number("value", 0.0);
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "insertNative") {
+        // Creates one of Cashout's own effects and puts it in a mixer slot.
+        const int track = static_cast<int>(integer("track", 0));
+        const int slot = static_cast<int>(integer("slot", 0));
+        const std::string kindId = text("kind");
+        int count = 0;
+        const NativeEffectDescriptor* catalog = nativeEffectCatalog(count);
+        NativeEffectKind kind = NativeEffectKind::Eq;
+        bool found = false;
+        for (int i = 0; i < count; ++i) {
+            if (kindId == catalog[i].id) { kind = catalog[i].kind; found = true; break; }
+        }
+        if (!found) return reply(false, "unknown native effect: " + kindId);
+
+        const auto status = device_.status();
+        const double rate = status.sampleRate > 0 ? status.sampleRate : 48000.0;
+        const int frames = status.bufferFrames > 0 ? static_cast<int>(status.bufferFrames) : 1024;
+        auto effect = std::unique_ptr<InsertProcessor>(createNativeEffect(kind, rate, frames));
+
+        Command c;
+        c.type = CommandType::SetInsert;
+        c.track = track;
+        c.slot = slot;
+        c.insert = effect.get();
+        nativeInserts_.push_back(std::move(effect));
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "insertParam") {
+        Command c;
+        c.type = CommandType::InsertParameter;
+        c.track = static_cast<int>(integer("track", 0));
+        c.slot = static_cast<int>(integer("slot", 0));
+        c.paramIndex = static_cast<int>(integer("param", 0));
+        c.value = number("value", 0.0);
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "insertBypass") {
+        Command c;
+        c.type = CommandType::InsertBypass;
+        c.track = static_cast<int>(integer("track", 0));
+        c.slot = static_cast<int>(integer("slot", 0));
+        c.flagA = flag("bypass", false);
         return reply(mixer_.post(c));
     }
 

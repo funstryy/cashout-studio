@@ -9,6 +9,8 @@
 
 #include "mixer.h"
 #include "sequencer.h"
+#include "instrument.h"
+#include "effects.h"
 
 using namespace cashout;
 
@@ -71,12 +73,36 @@ double firstOnsetAfter(const std::vector<float>& audio, double afterSec) {
 void post(Mixer& mixer, Command command) { mixer.post(command); }
 
 Command channelCommand(int channel, const AudioBuffer* buffer, int mixerTrack = 0, bool enabled = true) {
+    // Owned for the lifetime of the test process: the audio thread keeps raw
+    // pointers, exactly as the engine's control side does.
+    static std::vector<std::unique_ptr<Instrument>> owned;
+    auto instrument = std::unique_ptr<Instrument>(createInstrument(InstrumentKind::Sampler, buffer));
+    instrument->prepare(kRate);
     Command c;
     c.type = CommandType::RackChannel;
     c.track = channel;
     c.slot = mixerTrack;
-    c.buffer = buffer;
+    c.instrument = instrument.get();
     c.flagA = enabled;
+    owned.push_back(std::move(instrument));
+    return c;
+}
+
+Command synthCommand(int channel, int mixerTrack = 0, int waveform = 2, float cutoff = 8000.0f, float release = 0.05f) {
+    static std::vector<std::unique_ptr<Instrument>> owned;
+    auto instrument = std::unique_ptr<Instrument>(createInstrument(InstrumentKind::Synth, nullptr));
+    instrument->prepare(kRate);
+    instrument->setParameter(ParamWaveform, static_cast<float>(waveform));
+    instrument->setParameter(ParamCutoff, cutoff);
+    instrument->setParameter(ParamRelease, release);
+    instrument->setParameter(ParamAttack, 0.002f);
+    Command c;
+    c.type = CommandType::RackChannel;
+    c.track = channel;
+    c.slot = mixerTrack;
+    c.instrument = instrument.get();
+    c.flagA = true;
+    owned.push_back(std::move(instrument));
     return c;
 }
 
@@ -246,6 +272,233 @@ int main() {
         const auto audio = render(mixer, 400); // ~2.13 s; one bar is 2 s
         CHECK(firstOnsetAfter(audio, 0.1) > 1.8); // it comes back around, not just once
         CHECK(firstOnsetAfter(audio, 0.1) < 2.2);
+    }
+
+    // ── 7. the synthesizer plays, and the waveform changes the output ───
+    {
+        auto renderSynth = [](int waveform) {
+            auto mixerOwner = std::make_unique<Mixer>();
+            Mixer& mixer = *mixerOwner;
+            mixer.prepare(kRate, kBlock);
+            post(mixer, synthCommand(0, 0, waveform));
+            Command config;
+            config.type = CommandType::PatternConfig;
+            config.track = 4;
+            config.slot = 1;
+            post(mixer, config);
+            post(mixer, noteCommand(0, 0.0, 60, 1.0f, 4.0));
+            Command transport;
+            transport.type = CommandType::RackTransport;
+            transport.flagA = true;
+            post(mixer, transport);
+            return render(mixer, 80);
+        };
+        const auto sine = renderSynth(0);
+        const auto square = renderSynth(3);
+        CHECK(rms(sine, 0.05, 0.4) > 0.01);
+        double difference = 0.0;
+        for (std::size_t i = 0; i < sine.size(); ++i) difference += std::fabs(sine[i] - square[i]);
+        CHECK(difference > 10.0);
+    }
+
+    // ── 8. the synth's release silences it ─────────────────────────────
+    {
+        auto mixerOwner = std::make_unique<Mixer>();
+        Mixer& mixer = *mixerOwner;
+        mixer.prepare(kRate, kBlock);
+        post(mixer, synthCommand(0, 0, 2, 8000.0f, 0.02f));
+        Command config;
+        config.type = CommandType::PatternConfig;
+        config.track = 4;
+        config.slot = 1;
+        post(mixer, config);
+        post(mixer, noteCommand(0, 0.0, 60, 1.0f, 1.0)); // 0.5 s
+        Command transport;
+        transport.type = CommandType::RackTransport;
+        transport.flagA = true;
+        post(mixer, transport);
+
+        const auto audio = render(mixer, 200);
+        CHECK(rms(audio, 0.05, 0.3) > 0.01);
+        CHECK(rms(audio, 0.75, 0.95) < 0.005);
+    }
+
+    // ── 9. polyphony is bounded: 40 notes, at most 32 voices ───────────
+    {
+        auto mixerOwner = std::make_unique<Mixer>();
+        Mixer& mixer = *mixerOwner;
+        mixer.prepare(kRate, kBlock);
+        post(mixer, synthCommand(0));
+        Command config;
+        config.type = CommandType::PatternConfig;
+        config.track = 4;
+        config.slot = 1;
+        post(mixer, config);
+        for (int i = 0; i < 40; ++i) post(mixer, noteCommand(0, i * 0.01, 48 + i, 1.0f, 8.0));
+        Command transport;
+        transport.type = CommandType::RackTransport;
+        transport.flagA = true;
+        post(mixer, transport);
+
+        render(mixer, 20);
+        CHECK(mixer.snapshot().rackVoices > 0);
+        CHECK(mixer.snapshot().rackVoices <= 32);
+    }
+
+    // ── effects through the real mixer ──────────────────────────────────
+    auto renderClipWith = [](const AudioBuffer* clipBuffer, std::vector<InsertProcessor*> chain,
+                             double seconds = 0.3) {
+        auto mixerOwner = std::make_unique<Mixer>();
+        Mixer& mixer = *mixerOwner;
+        mixer.prepare(kRate, kBlock);
+        Command add;
+        add.type = CommandType::AddClip;
+        add.clipId = 1;
+        add.track = 0;
+        add.buffer = clipBuffer;
+        add.startFrame = 0;
+        add.trimStartFrame = 0;
+        add.lengthFrames = static_cast<std::int64_t>(clipBuffer->frames());
+        add.gain = 1.0f;
+        post(mixer, add);
+        Command play;
+        play.type = CommandType::Transport;
+        play.flagA = true;
+        post(mixer, play);
+        for (std::size_t i = 0; i < chain.size(); ++i) {
+            Command insert;
+            insert.type = CommandType::SetInsert;
+            insert.track = 0;
+            insert.slot = static_cast<int>(i);
+            insert.insert = chain[i];
+            post(mixer, insert);
+        }
+        return render(mixer, static_cast<int>(seconds * kRate / kBlock));
+    };
+
+    auto makeEffect = [](NativeEffectKind kind, int param0 = -1, float value0 = 0.0f) {
+        auto effect = std::unique_ptr<InsertProcessor>(createNativeEffect(kind, kRate, kBlock));
+        if (param0 >= 0) effect->setParameter(param0, value0);
+        return effect;
+    };
+
+    // ── 10. filter: a low-pass on a 4 kHz tone removes far more energy ──
+    {
+        auto tone4k = tone(0.4, 4000.0);
+        auto low = makeEffect(NativeEffectKind::Filter, 0, 400.0f);
+        auto high = makeEffect(NativeEffectKind::Filter, 0, 12000.0f);
+        const auto dark = renderClipWith(tone4k.get(), {low.get()});
+        const auto bright = renderClipWith(tone4k.get(), {high.get()});
+        CHECK(rms(bright, 0.05, 0.3) > rms(dark, 0.05, 0.3) * 2.0);
+    }
+
+    // ── 11. EQ: a high-shelf boost raises the level of a 6 kHz tone ─────
+    {
+        auto tone6k = tone(0.4, 6000.0);
+        auto flat = makeEffect(NativeEffectKind::Eq);
+        auto boosted = makeEffect(NativeEffectKind::Eq);
+        boosted->setParameter(2, 12.0f); // high shelf +12 dB
+        CHECK(rms(renderClipWith(tone6k.get(), {boosted.get()}), 0.05, 0.3) >
+              rms(renderClipWith(tone6k.get(), {flat.get()}), 0.05, 0.3) * 1.5);
+    }
+
+    // ── 12. compressor reduces the level of a loud signal ──────────────
+    {
+        auto loud = tone(0.4, 220.0, 1.0f);
+        auto comp = makeEffect(NativeEffectKind::Compressor);
+        comp->setParameter(0, -30.0f);
+        comp->setParameter(1, 10.0f);
+        comp->setParameter(2, 1.0f);
+        comp->setParameter(3, 50.0f);
+        CHECK(rms(renderClipWith(loud.get(), {comp.get()}), 0.1, 0.3) <
+              rms(renderClipWith(loud.get(), {}), 0.1, 0.3) * 0.6);
+    }
+
+    // ── 13. limiter never exceeds its ceiling ──────────────────────────
+    {
+        auto loud = tone(0.3, 330.0, 1.0f);
+        auto limiter = makeEffect(NativeEffectKind::Limiter, 0, 0.5f);
+        const auto audio = renderClipWith(loud.get(), {limiter.get()}, 0.2);
+        float peak = 0.0f;
+        for (float sample : audio) peak = (std::max)(peak, std::fabs(sample));
+        CHECK(peak <= 0.501f);
+        CHECK(peak > 0.05f);
+    }
+
+    // ── 14. reverb: a tail survives after the input stops ──────────────
+    {
+        auto shortClip = tone(0.05, 440.0);
+        auto reverb = makeEffect(NativeEffectKind::Reverb);
+        reverb->setParameter(1, 1.0f); // full wet
+        reverb->setParameter(0, 0.6f);
+        const auto audio = renderClipWith(shortClip.get(), {reverb.get()}, 0.6);
+        CHECK(rms(audio, 0.2, 0.5) > 0.0005);
+    }
+
+    // ── 15. delay repeats the clip ──────────────────────────────────────
+    {
+        auto shortClip = tone(0.05, 440.0);
+        auto delay = makeEffect(NativeEffectKind::Delay);
+        delay->setParameter(0, 0.1f);
+        delay->setParameter(1, 0.6f);
+        delay->setParameter(2, 1.0f);
+        const auto audio = renderClipWith(shortClip.get(), {delay.get()}, 0.4);
+        // Fully wet: the dry clip is replaced, so the audible events are the
+        // echoes at 0.1 s and 0.16 s (feedback 0.6).
+        CHECK(rms(audio, 0.12, 0.17) > 0.001);
+        CHECK(rms(audio, 0.22, 0.27) > 0.001);
+    }
+
+    // ── 16. the order of a chain changes the sound ─────────────────────
+    {
+        auto tone4k = tone(0.4, 4000.0);
+        auto distA = makeEffect(NativeEffectKind::Distortion, 0, 20.0f);
+        auto filterA = makeEffect(NativeEffectKind::Filter, 0, 400.0f);
+        const auto distortionThenFilter = renderClipWith(tone4k.get(), {distA.get(), filterA.get()});
+
+        auto filterB = makeEffect(NativeEffectKind::Filter, 0, 400.0f);
+        auto distB = makeEffect(NativeEffectKind::Distortion, 0, 20.0f);
+        const auto filterThenDistortion = renderClipWith(tone4k.get(), {filterB.get(), distB.get()});
+
+        const double a = rms(distortionThenFilter, 0.05, 0.3);
+        const double b = rms(filterThenDistortion, 0.05, 0.3);
+        CHECK(std::fabs(a - b) > 0.005);
+    }
+
+    // ── 17. bypass passes the signal through unchanged ─────────────────
+    {
+        auto tone440 = tone(0.2, 440.0);
+        auto dist = makeEffect(NativeEffectKind::Distortion, 0, 40.0f);
+        dist->setBypassed(true);
+        const auto wet = renderClipWith(tone440.get(), {dist.get()});
+        const auto dry = renderClipWith(tone440.get(), {});
+        double difference = 0.0;
+        for (std::size_t i = 0; i < wet.size(); ++i) difference += std::fabs(wet[i] - dry[i]);
+        CHECK(difference < 0.001);
+    }
+
+    // ── 18. instrument state survives serialization ────────────────────
+    {
+        InstrumentState state;
+        state.kind = InstrumentKind::Synth;
+        state.waveform = 3;
+        state.octave = -1;
+        state.detuneCents = 14.5f;
+        state.attack = 0.02f;
+        state.cutoff = 1234.5f;
+        state.resonance = 0.33f;
+        state.filterType = 2;
+        state.sustain = 0.42f;
+        const std::string text = serializeInstrumentState(state);
+        InstrumentState parsed;
+        CHECK(parseInstrumentState(text, parsed));
+        CHECK(parsed.kind == InstrumentKind::Synth);
+        CHECK(parsed.waveform == 3);
+        CHECK(parsed.octave == -1);
+        CHECK(std::fabs(parsed.detuneCents - 14.5f) < 0.001f);
+        CHECK(std::fabs(parsed.cutoff - 1234.5f) < 0.01f);
+        CHECK(parsed.filterType == 2);
+        CHECK(!parseInstrumentState("", parsed));
     }
 
     std::printf(failures == 0 ? "\nall engine tests passed\n" : "\n%d engine test(s) failed\n", failures);

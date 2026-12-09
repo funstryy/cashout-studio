@@ -14,6 +14,8 @@ option(CASHOUT_ENGINE_VST3 "Host VST3 plugins live in the signal path" ON)
 add_library(cashout_audio STATIC
     src/mixer.cpp
     src/sequencer.cpp
+    src/instrument.cpp
+    src/effects.cpp
     src/wav.cpp
     src/dsp.cpp
 )
