@@ -312,12 +312,7 @@ onBeforeUnmount(() => preview?.pause())
            Two donuts with a big percentage in the middle is an infographic.
            A machine reports load on meters, laid out so the numbers line up
            in a column you can read down. -->
-      <aside class="card self-start">
-        <header class="rack-strip px-2.5 py-1.5">
-          <h2 class="engraved text-[10px] font-semibold uppercase text-accent2">
-            {{ t('home.system') }}
-          </h2>
-        </header>
+      <DawPanel :title="t('home.system')" accent="var(--color-accent2)" class="self-start">
         <div class="space-y-2 p-2.5">
           <p class="truncate text-[10px] text-text-faint" :title="system?.gpu.name || ''">
             {{ system?.gpu.name || t('home.gpuUnknown') }}
@@ -367,7 +362,7 @@ onBeforeUnmount(() => preview?.pause())
             {{ t('home.systemUnavailable') }}
           </p>
         </div>
-      </aside>
+      </DawPanel>
     </div>
   </PageFrame>
 </template>
