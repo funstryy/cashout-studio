@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { claimPlayback, releasePlaybackIfCurrent } from '../../composables/audioPlayback'
 import PlayIcon from './icons/PlayIcon.vue'
 import PauseIcon from './icons/PauseIcon.vue'
+import DawButton from './daw/DawButton.vue'
 
 const { t } = useI18n()
 
@@ -132,7 +133,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-2 rounded-xl border border-border bg-panel-2 p-3">
+  <div class="card space-y-2 p-3">
     <!-- Hidden audio elements for zero-latency seamless A/B switching -->
     <audio
       v-for="(src, idx) in sources"
@@ -149,43 +150,37 @@ onBeforeUnmount(() => {
       <div class="flex items-center gap-1.5">
         <span class="text-[11px] font-medium text-text-dim">{{ t('batchAB.compareLabel') }}</span>
         <div class="flex flex-wrap gap-1">
-          <button
+          <DawButton
             v-for="(src, idx) in sources"
             :key="src"
-            type="button"
-            class="rounded-lg px-2.5 py-1 text-xs font-medium transition-all"
-            :class="
-              idx === activeIndex
-                ? 'accent-gradient text-white shadow-sm ring-1 ring-accent1/50'
-                : 'border border-border bg-panel text-text-dim hover:text-text'
-            "
+            :active="idx === activeIndex"
             @click="switchVariant(idx)"
           >
             {{ labels?.[idx] || t('batchAB.variant', { n: idx + 1 }) }}
-          </button>
+          </DawButton>
         </div>
       </div>
 
-      <button
-        type="button"
-        class="text-xs text-accent1 hover:underline"
+      <DawButton
+        variant="ghost"
+        class="text-accent1"
         :title="t('batchAB.downloadTitle')"
         @click="downloadCurrent"
       >
         {{ t('batchAB.downloadVariant', { n: activeIndex + 1 }) }}
-      </button>
+      </DawButton>
     </div>
 
     <!-- Playback bar -->
     <div class="flex items-center gap-3">
-      <button
-        type="button"
-        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full accent-gradient text-white transition hover:opacity-90"
+      <DawButton
+        variant="primary"
+        class="h-8 w-8 shrink-0 rounded-full px-0"
         @click="togglePlay"
       >
         <PlayIcon v-if="!playing" class="w-[13px] h-[13px]" />
         <PauseIcon v-else class="w-[13px] h-[13px]" />
-      </button>
+      </DawButton>
 
       <span class="w-20 shrink-0 text-xs tabular-nums text-text-dim">
         {{ formatTime(currentTime) }} / {{ formatTime(duration) }}
