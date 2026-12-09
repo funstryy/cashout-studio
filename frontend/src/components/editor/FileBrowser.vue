@@ -14,6 +14,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import DawButton from '../shared/daw/DawButton.vue'
 import { apiFetch, apiJson } from '../../api/http'
 
 const props = withDefaults(
@@ -208,20 +209,20 @@ onMounted(loadRoots)
     <header class="border-b border-border px-2.5 py-2">
       <div class="flex items-center gap-2">
         <h3 class="text-xs font-semibold text-text">{{ t('browser.title') }}</h3>
-        <button
+        <DawButton
           v-if="cwd"
-          type="button"
-          class="ml-auto text-[11px] text-text-dim hover:text-text"
+          variant="ghost"
+          class="ml-auto"
           @click="cwd = null; entries = []; query = ''"
         >
           {{ t('browser.allFolders') }}
-        </button>
+        </DawButton>
       </div>
       <input
         v-model="query"
         type="text"
         :placeholder="t('browser.search')"
-        class="mt-1.5 w-full rounded border border-border bg-panel-2 px-2 py-1 text-[11px] text-text"
+        class="well mt-1.5 w-full px-2 py-1 text-[11px] text-text"
       />
     </header>
 
