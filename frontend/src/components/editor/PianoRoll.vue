@@ -816,13 +816,13 @@ onBeforeUnmount(() => {
       <span class="text-[11px] text-text-faint">{{ t('pianoRoll.noteCount', { n: notes.length }) }}</span>
 
       <div class="ml-auto flex flex-wrap items-center gap-1">
-        <button type="button" class="key h-6 px-2 text-[10px] uppercase tracking-wider" :title="t('pianoRoll.quantize')" @click="quantize">Q</button>
-        <button type="button" class="key h-6 px-2 text-[10px] uppercase tracking-wider" :title="t('pianoRoll.duplicate')" @click="duplicateSelection">Dup</button>
-        <button type="button" class="key h-6 px-2 text-[10px] uppercase tracking-wider" :title="t('pianoRoll.strum')" @click="strum">Strum</button>
-        <button type="button" class="key h-6 px-2 text-[10px] uppercase tracking-wider" :title="t('pianoRoll.arpeggiate')" @click="arpeggiate">Arp</button>
-        <button type="button" class="key h-6 px-2 text-[10px] uppercase tracking-wider" :title="t('pianoRoll.mute')" @click="toggleMuteSelected">Mute</button>
-        <button type="button" class="key h-6 px-2 text-[10px] uppercase tracking-wider" :title="t('pianoRoll.midiExport')" @click="exportMidi">MIDI↓</button>
-        <button type="button" class="key h-6 px-2 text-[10px] uppercase tracking-wider" :title="t('pianoRoll.midiImport')" @click="midiInput?.click()">MIDI↑</button>
+        <DawButton class="h-6" :title="t('pianoRoll.quantize')" @click="quantize">Q</DawButton>
+        <DawButton class="h-6" :title="t('pianoRoll.duplicate')" @click="duplicateSelection">Dup</DawButton>
+        <DawButton class="h-6" :title="t('pianoRoll.strum')" @click="strum">Strum</DawButton>
+        <DawButton class="h-6" :title="t('pianoRoll.arpeggiate')" @click="arpeggiate">Arp</DawButton>
+        <DawButton class="h-6" :title="t('pianoRoll.mute')" @click="toggleMuteSelected">Mute</DawButton>
+        <DawButton class="h-6" :title="t('pianoRoll.midiExport')" @click="exportMidi">MIDI↓</DawButton>
+        <DawButton class="h-6" :title="t('pianoRoll.midiImport')" @click="midiInput?.click()">MIDI↑</DawButton>
         <input ref="midiInput" type="file" accept=".mid,.midi,audio/midi" class="hidden" @change="onMidiFile" />
 
         <button
