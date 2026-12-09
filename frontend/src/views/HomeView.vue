@@ -231,15 +231,12 @@ onBeforeUnmount(() => preview?.pause())
              which is cover art for something that has no cover. What you
              actually want from a recent list is a name and a date, close
              enough together to scan - so it is a table. -->
-        <section class="card">
-          <header class="rack-strip flex items-baseline justify-between px-2.5 py-1.5">
-            <h2 class="engraved text-[10px] font-semibold uppercase text-accent1">
-              {{ t('home.recentProjects') }}
-            </h2>
+        <DawPanel :title="t('home.recentProjects')">
+          <template #actions>
             <router-link to="/editor" class="text-[10px] text-text-dim hover:text-text">
               {{ t('home.viewAll') }}
             </router-link>
-          </header>
+          </template>
 
           <table v-if="projects.length" class="w-full">
             <tbody>
@@ -263,7 +260,7 @@ onBeforeUnmount(() => preview?.pause())
               {{ t('home.actionNewProject.title') }}
             </router-link>
           </div>
-        </section>
+        </DawPanel>
 
         <!-- Library -->
         <DawPanel v-if="tracks.length" :title="t('home.recentTracks')">
