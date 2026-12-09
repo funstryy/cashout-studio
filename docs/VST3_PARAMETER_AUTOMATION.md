@@ -79,6 +79,10 @@ Next lines of investigation, in order of cost:
    boundary of the controller interface; if not, it is in this host's
    provider setup. This needs disk space and is the decisive experiment.
 
+Also tried and still returning zero: `setComponentHandler` with a minimal
+host-side `IComponentHandler` (now attached in `VstInsert::load`), and
+enumerating with `getParameterInfo` instead of `getParameterCount`.
+
 The existing `setParameter(id, value)` delivery path is implemented and
 compiles, but it must not be described as working until this test passes.
 

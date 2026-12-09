@@ -21,6 +21,33 @@
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
+namespace {
+
+// The host side of IComponentHandler: a plugin calls back here when its editor
+// edits a parameter. The editor host in Cashout is a separate process today, so
+// this only needs to satisfy the contract; automation state is not driven from
+// it. Keeping it minimal avoids a second source of parameter changes.
+class ComponentHandler final : public IComponentHandler {
+public:
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override {
+        if (FUnknownPrivate::iidEqual (iid, IComponentHandler::iid)) {
+            *obj = static_cast<IComponentHandler*> (this);
+            addRef ();
+            return kResultOk;
+        }
+        *obj = nullptr;
+        return kNoInterface;
+    }
+    uint32 PLUGIN_API addRef () override { return 1; }
+    uint32 PLUGIN_API release () override { return 1; }
+    tresult PLUGIN_API beginEdit (ParamID) override { return kResultOk; }
+    tresult PLUGIN_API performEdit (ParamID, ParamValue) override { return kResultOk; }
+    tresult PLUGIN_API endEdit (ParamID) override { return kResultOk; }
+    tresult PLUGIN_API restartComponent (int32) override { return kResultOk; }
+};
+
+} // namespace
+
 namespace cashout {
 namespace {
 
@@ -40,6 +67,9 @@ struct VstInsert::Impl {
     IPtr<IComponent> component;
     IPtr<IAudioProcessor> processor;
     IPtr<IEditController> controller;
+
+    // Host-side callbacks for the controller. Must outlive it.
+    ComponentHandler componentHandler;
 
     // Index -> stable VST3 ParamID, filled once after the controller is
     // connected. Automation addresses parameters by index; the plugin is
@@ -199,6 +229,12 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
         // and PlugProvider then hands back no separate controller.
         if (!impl.controller && impl.component) {
             impl.controller = FUnknownPtr<IEditController>(impl.component);
+        }
+        if (impl.controller) {
+            // The contract: a controller gets a component handler before it is
+            // asked anything. Some plugins refuse to build their parameter list
+            // without one.
+            impl.controller->setComponentHandler(&impl.componentHandler);
         }
         if (!impl.component) {
             error = "plugin exposes no component";

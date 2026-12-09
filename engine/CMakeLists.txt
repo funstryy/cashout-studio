@@ -89,7 +89,15 @@ if(CASHOUT_ENGINE_VST3)
     # validators or GUI stack are wanted, and every one of them is build
     # time plus another way for the build to break.
     set(SMTG_ENABLE_VSTGUI_SUPPORT OFF CACHE BOOL "" FORCE)
-    set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
+    # Off for the product. On only for the host/plugin ABI test:
+    #   cmake ... -DCASHOUT_BUILD_VST3_TEST_PLUGIN=ON
+    #   cmake --build ... --target again
+    option(CASHOUT_BUILD_VST3_TEST_PLUGIN "Build an SDK sample VST3 for host tests" OFF)
+    if(CASHOUT_BUILD_VST3_TEST_PLUGIN)
+        set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES ON CACHE BOOL "" FORCE)
+    else()
+        set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
+    endif()
     set(SMTG_ENABLE_VST3_HOSTING_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(SMTG_CREATE_PLUGIN_LINK OFF CACHE BOOL "" FORCE)
     set(SMTG_RUN_VST_VALIDATOR OFF CACHE BOOL "" FORCE)
