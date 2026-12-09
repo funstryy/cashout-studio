@@ -51,7 +51,7 @@ const LANE_HEIGHT = 64
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
 type Tool = 'draw' | 'select' | 'paint' | 'delete'
-type LaneMode = 'velocity' | 'pan' | 'detune'
+type LaneMode = 'velocity' | 'pan' | 'detune' | 'expression'
 
 const stepWidth = ref(26)
 const snap = ref(1)
@@ -570,12 +570,13 @@ function toggleMuteSelected() {
 function laneValue(note: RackNote, lane: LaneMode): number {
   if (lane === 'velocity') return note.velocity
   if (lane === 'pan') return note.pan ?? 0
+  if (lane === 'expression') return note.expression ?? 0.5
   return note.detune ?? 0
 }
 
 function laneBar(note: RackNote, lane: LaneMode) {
   const value = laneValue(note, lane)
-  if (lane === 'velocity') {
+  if (lane === 'velocity' || lane === 'expression') {
     return { left: `${note.start * stepWidth.value + 1}px`, height: `${Math.max(2, value * LANE_HEIGHT)}px`, bottom: '0' }
   }
   const middle = LANE_HEIGHT / 2
@@ -589,6 +590,7 @@ function laneBar(note: RackNote, lane: LaneMode) {
 
 function laneBarClass(lane: LaneMode): string {
   if (lane === 'velocity') return 'bg-accent2'
+  if (lane === 'expression') return 'bg-status-done'
   return lane === 'pan' ? 'bg-accent1' : 'bg-status-queued'
 }
 
@@ -613,6 +615,7 @@ function paintLane(event: PointerEvent, lane: LaneMode): void {
     if (Math.abs(noteX - x) > reach && !(x >= noteX && x <= noteX + note.length * stepWidth.value)) continue
     if (lane === 'velocity') note.velocity = Math.max(0.05, value)
     else if (lane === 'pan') note.pan = Math.max(-1, Math.min(1, value * 2 - 1))
+    else if (lane === 'expression') note.expression = Math.max(0, Math.min(1, value))
     else note.detune = Math.round((value * 2 - 1) * 100)
   }
 }
@@ -971,6 +974,7 @@ onBeforeUnmount(() => {
                 { id: 'velocity', label: 'pianoRoll.velocityLane' },
                 { id: 'pan', label: 'pianoRoll.panLane' },
                 { id: 'detune', label: 'pianoRoll.pitchLane' },
+                { id: 'expression', label: 'pianoRoll.expressionLane' },
               ]"
               :key="lane.id"
               class="h-4 px-1.5"

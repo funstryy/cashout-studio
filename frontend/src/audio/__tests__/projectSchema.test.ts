@@ -66,6 +66,26 @@ describe('migrateProject', () => {
     expect(reopened.lanes[0].vstInserts).toEqual(saved.lanes[0].vstInserts)
   })
 
+  it('keeps a note expression through save and reopen, clamped to 0..1', () => {
+    const saved = {
+      ...v1Project,
+      rack: {
+        channels: [
+          {
+            id: 'ch1',
+            notes: [
+              { id: 'n1', start: 0, length: 1, key: 60, velocity: 0.8, expression: 0.4 },
+              { id: 'n2', start: 2, length: 1, key: 62, velocity: 0.8, expression: 1.7 },
+            ],
+          },
+        ],
+      },
+    }
+    const reopened = migrateProject(JSON.parse(JSON.stringify(saved)))
+    expect(reopened.rack?.channels[0].notes?.[0].expression).toBe(0.4)
+    expect(reopened.rack?.channels[0].notes?.[1].expression).toBe(1)
+  })
+
   it('drops a live insert entry that has no plugin path', () => {
     const project = migrateProject({
       ...v1Project,

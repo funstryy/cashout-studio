@@ -45,7 +45,8 @@ void Sequencer::setChannelParameter(int index, int parameter, float value) {
     if (channels_[index].instrument != nullptr) channels_[index].instrument->setParameter(parameter, value);
 }
 
-void Sequencer::addNote(int channel, double step, int key, float velocity, double lengthSteps) {
+void Sequencer::addNote(int channel, double step, int key, float velocity, double lengthSteps,
+                        float expression) {
     if (channel < 0 || channel >= kMaxRackChannels) return;
     if (noteCount_ >= kMaxPatternNotes) return; // fixed capacity, never grows on the audio thread
     notes_[noteCount_++] = PatternNote{
@@ -54,6 +55,7 @@ void Sequencer::addNote(int channel, double step, int key, float velocity, doubl
         (std::max)(0, (std::min)(127, key)),
         (std::max)(0.0f, (std::min)(1.0f, velocity)),
         (std::max)(0.0, lengthSteps),
+        (std::max)(-1.0f, (std::min)(1.0f, expression)),
     };
 }
 
@@ -125,6 +127,12 @@ void Sequencer::trigger(const PatternNote& note, std::uint32_t offset, double st
                                           : static_cast<int>(stepFrames);
         sink_->rackNoteOn(track, note.channel, note.key, note.velocity,
                           static_cast<int>(offset), gate);
+        // The expression belongs to the note that just started, so it follows
+        // the note on in the same block.
+        if (note.expression >= 0.0f) {
+            sink_->rackExpression(track, note.channel, note.key, note.expression,
+                                  static_cast<int>(offset));
+        }
     }
 }
 

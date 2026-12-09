@@ -202,6 +202,20 @@ describe('PianoRoll', () => {
     expect(note.attributes('style')).toContain('left: 0px')
   })
 
+  it('offers the expression lane', async () => {
+    const channel = rackChannel({
+      notes: [{ id: 'n1', start: 0, length: 1, key: 60, velocity: 0.8 }],
+    })
+    const wrapper = mount(PianoRoll, {
+      props: { channel, totalSteps: 16, stepsPerBar: 16, playhead: null },
+      global,
+    })
+    const button = wrapper.findAll('button').find((b) => b.text() === 'pianoRoll.expressionLane')
+    expect(button).toBeTruthy()
+    await button!.trigger('click')
+    expect(button!.classes()).toContain('key-on')
+  })
+
   it('creates a note when the grid is clicked with the draw tool', async () => {
     const channel = rackChannel()
     const wrapper = mount(PianoRoll, {

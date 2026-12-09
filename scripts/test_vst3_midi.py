@@ -174,7 +174,8 @@ def main() -> int:
             # 6000 = block 11 (512-frame blocks) + offset 368, and its one-step
             # gate releases at frame 6368 = block 12 + offset 224.
             engine.call(cmd="rackSynth", channel=0, mixerTrack=0)
-            engine.call(cmd="patternNote", channel=0, step=1, key=64, velocity=1.0, length=0)
+            engine.call(cmd="patternNote", channel=0, step=1, key=64, velocity=1.0,
+                        length=0, expression=0.6)
             engine.call(cmd="rackPlay", play=True)
             reply = engine.call(cmd="renderRack", path=str(rendered), seconds=0.3, bpm=120)
             print("pattern render:", reply)
@@ -249,6 +250,16 @@ def main() -> int:
             ok = match is not None and abs(int(match.group(1)) - expected) <= 1
             print(("PASS: " if ok else "FAIL: ") + what)
             failed = failed or not ok
+
+        # The pattern note's own expression, addressed to its note id.
+        pattern_ids = [int(v) for v in re.findall(r"noteOn 64 1\.000000 0 @\d+ id (\d+)", received)]
+        pattern_expr_ok = any(
+            int(type_id) == expression_type and int(note_id) in pattern_ids
+            and abs(float(value) - 0.6) < 0.01
+            for type_id, note_id, value, _ in expr_lines
+        )
+        print(("PASS: " if pattern_expr_ok else "FAIL: ") + "pattern note expression reached its note")
+        failed = failed or not pattern_expr_ok
         return 1 if failed else 0
 
 

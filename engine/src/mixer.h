@@ -61,6 +61,10 @@ public:
         (void) sampleOffset; (void) lengthFrames;
         noteOn(channel, key, velocity);
     }
+    // A per-note expression value; typeId < 0 means the plugin's first type.
+    virtual void noteExpression(int channel, int key, int typeId, double value, int sampleOffset) {
+        (void) channel; (void) key; (void) typeId; (void) value; (void) sampleOffset;
+    }
     virtual void controlChange(int channel, int controller, float value) {
         (void) channel; (void) controller; (void) value;
     }
@@ -136,6 +140,8 @@ struct Command {
     int noteKey{60};
     double noteStep{0.0};
     double noteLength{0.0};
+    /** Per-note expression 0..1, or < 0 for none. */
+    float expression{-1.0f};
 };
 
 struct TrackState {
@@ -206,6 +212,8 @@ public:
     // the track it feeds. Audio thread, from the sequencer's render.
     void rackNoteOn(int track, int channel, int key, float velocity,
                     int sampleOffset, int lengthFrames) override;
+    void rackExpression(int track, int channel, int key, float value,
+                        int sampleOffset) override;
 
     // Control thread. Returns false when the ring is full, which only
     // happens if the audio thread has stopped draining it - i.e. the device

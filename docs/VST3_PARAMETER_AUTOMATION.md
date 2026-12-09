@@ -411,8 +411,12 @@ Verified by `scripts/test_vst3_midi.py` with the mini plugin, which publishes
 one "Gain mod" expression (type 100001): after a held note on key 62 the log
 shows `expr 100001 1 0.350000 @0` - the value arrived for that note's id.
 
-The project still has no expression data model or UI, so nothing in the app
-sources expression values yet; the engine protocol and host side are ready.
+The product side is wired too: `RackNote.expression` (0..1) is part of the
+note model and survives the project schema (clamped on load), the Piano Roll
+has an expression lane next to velocity, pan and pitch, and pattern playback
+forwards a note's expression to the inserts of its channel's mixer track as
+`kNoteExpressionValueEvent` (the engine resolves the plugin's first expression
+type at load, so the audio thread never queries the plugin).
 
 ## Plugin state save/restore (2026-12-09)
 

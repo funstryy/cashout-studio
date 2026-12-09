@@ -123,6 +123,7 @@ export default {
     velocityLane: 'velocity',
     panLane: 'pan',
     pitchLane: 'fine pitch',
+    expressionLane: 'expression',
     toolDraw: 'Draw',
     toolSelect: 'Select',
     toolPaint: 'Paint',

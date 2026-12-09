@@ -216,8 +216,10 @@ struct VstInsert::Impl {
     void collectNoteEvents(std::uint32_t frames);
     // The plugin's MIDI-CC-to-parameter map, when it publishes one.
     FUnknownPtr<IMidiMapping> midiMapping;
-    // Per-note expression support, when the plugin publishes it.
+    // Per-note expression support, when the plugin publishes it. The first
+    // type's id is cached at load so the audio thread never has to ask.
     FUnknownPtr<INoteExpressionController> noteExpressions;
+    int firstExpressionType{-1};
     // Expression values waiting for the next block. Like the parameter moves:
     // a flag plus plain fields, consumed on the audio thread.
     struct PendingExpression {
@@ -572,6 +574,12 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
         if (!impl.noteExpressions && impl.component) {
             impl.noteExpressions = FUnknownPtr<INoteExpressionController>(impl.component);
         }
+        if (impl.noteExpressions) {
+            NoteExpressionTypeInfo info{};
+            if (impl.noteExpressions->getNoteExpressionInfo(0, 0, 0, info) == kResultOk) {
+                impl.firstExpressionType = static_cast<int>(info.typeId);
+            }
+        }
         if (!impl.component) {
             error = "plugin exposes no component";
             return nullptr;
@@ -759,12 +767,16 @@ bool VstInsert::expressionInfo(int index, int& typeId, std::string& title, doubl
 
 void VstInsert::noteExpression(int channel, int key, int typeId, double value, int sampleOffset) {
     auto& impl = *impl_;
+    // The product model stores one value per note, not a type: -1 means the
+    // plugin's first supported expression (cached at load, not queried here).
+    const int resolved = typeId < 0 ? impl.firstExpressionType : typeId;
+    if (resolved < 0) return;
     for (int i = 0; i < Impl::kMaxPendingExpressions; ++i) {
         bool expected = false;
         if (impl.pendingExpressions[i].set.compare_exchange_strong(expected, false)) {
             impl.pendingExpressions[i].channel = channel;
             impl.pendingExpressions[i].key = key;
-            impl.pendingExpressions[i].typeId = typeId;
+            impl.pendingExpressions[i].typeId = resolved;
             impl.pendingExpressions[i].offset = sampleOffset;
             impl.pendingExpressions[i].value = value;
             impl.pendingExpressions[i].set.store(true, std::memory_order_release);

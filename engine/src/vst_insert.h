@@ -90,7 +90,7 @@ public:
                         double& maximum, double& defaultValue) const;
     /** Queues a per-note expression for the sounding note on `key`. The note
      *  id is resolved on the audio thread when the event is built. */
-    void noteExpression(int channel, int key, int typeId, double value, int sampleOffset);
+    void noteExpression(int channel, int key, int typeId, double value, int sampleOffset) override;
 
     /** The stable VST3 identity of a parameter, 0-based index. */
     std::uint32_t parameterId(int index) const;

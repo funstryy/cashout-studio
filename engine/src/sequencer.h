@@ -35,6 +35,9 @@ public:
     virtual ~RackNoteSink() = default;
     virtual void rackNoteOn(int track, int channel, int key, float velocity,
                             int sampleOffset, int lengthFrames) = 0;
+    /** A per-note expression value (0..1) for the note that just started. */
+    virtual void rackExpression(int track, int channel, int key, float value,
+                                int sampleOffset) = 0;
 };
 
 struct PatternNote {
@@ -45,6 +48,8 @@ struct PatternNote {
     float velocity{1.0f};
     /** Length in steps; 0 = let the instrument decide (a one-shot). */
     double lengthSteps{0.0};
+    /** Per-note expression 0..1, or < 0 for none. */
+    float expression{-1.0f};
 };
 
 class Sequencer {
@@ -54,7 +59,8 @@ public:
     // ── control path (applied by the mixer's command drain) ──
     void setChannel(int index, Instrument* instrument, float gain, float pan, int mixerTrack, bool enabled);
     void setChannelParameter(int index, int parameter, float value);
-    void addNote(int channel, double step, int key, float velocity, double lengthSteps);
+    void addNote(int channel, double step, int key, float velocity, double lengthSteps,
+                 float expression = -1.0f);
     void clearPattern(int channel); // -1 = every channel
     void configure(int stepsPerBar, int bars, double swing);
     void setPlaying(bool playing);

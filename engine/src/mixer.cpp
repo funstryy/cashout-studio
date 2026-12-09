@@ -167,7 +167,7 @@ void Mixer::drainCommands() {
             }
             case CommandType::PatternNote: {
                 sequencer_.addNote(command.track, command.noteStep, command.noteKey,
-                                   command.gain, command.noteLength);
+                                   command.gain, command.noteLength, command.expression);
                 break;
             }
             case CommandType::PatternClear: {
@@ -672,6 +672,13 @@ void Mixer::rackNoteOn(int track, int channel, int key, float velocity,
     if (track < 0 || track >= kMaxTracks) return;
     for (auto* insert : tracks_[track].inserts) {
         if (insert) insert->noteOnAt(channel, key, velocity, sampleOffset, lengthFrames);
+    }
+}
+
+void Mixer::rackExpression(int track, int channel, int key, float value, int sampleOffset) {
+    if (track < 0 || track >= kMaxTracks) return;
+    for (auto* insert : tracks_[track].inserts) {
+        if (insert) insert->noteExpression(channel, key, -1, value, sampleOffset);
     }
 }
 

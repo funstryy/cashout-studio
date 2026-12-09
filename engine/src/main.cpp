@@ -753,6 +753,7 @@ std::string Engine::handle(const std::string& line) {
         c.noteKey = static_cast<int>(integer("key", 60));
         c.gain = static_cast<float>(number("velocity", 1.0));
         c.noteLength = number("length", 0.0);
+        c.expression = static_cast<float>(number("expression", -1.0));
         return reply(mixer_.post(c));
     }
 

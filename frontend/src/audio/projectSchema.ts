@@ -128,6 +128,26 @@ function normalizeLane(raw: unknown, index: number): TimelineLane {
 }
 
 /**
+ * The rack, with its notes' optional values brought into range. New fields on
+ * a note (expression) are kept, never dropped, and never left out of range.
+ */
+function normalizeRack(raw: unknown): TimelineProject['rack'] {
+  if (!raw) return defaultRack()
+  const rack = raw as NonNullable<TimelineProject['rack']>
+  return {
+    ...rack,
+    channels: (rack.channels ?? []).map((channel) => ({
+      ...channel,
+      notes: channel.notes?.map((note) => (
+        note.expression == null
+          ? note
+          : { ...note, expression: Math.max(0, Math.min(1, asNumber(note.expression, 0.5))) }
+      )),
+    })),
+  }
+}
+
+/**
  * Migrates any stored project to the current schema.
  *
  * Accepts unknown input on purpose: it is also fed collaborator documents and
@@ -155,7 +175,7 @@ export function migrateProject(raw: unknown): TimelineProject {
       endSec: 0,
       ...asRecord(source.loop),
     } as LoopRegion,
-    rack: source.rack ? (source.rack as TimelineProject['rack']) : defaultRack(),
+    rack: normalizeRack(source.rack),
     automation: Array.isArray(source.automation)
       ? source.automation
           .map(normalizeAutomation)

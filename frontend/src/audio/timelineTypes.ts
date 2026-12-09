@@ -128,6 +128,9 @@ export interface RackNote {
   pan?: number
   /** Fine pitch in cents, -100..100. Optional: older projects have none. */
   detune?: number
+  /** Per-note expression, 0..1, sent to a live VST insert as
+   *  kNoteExpressionValueEvent. Optional: older projects have none. */
+  expression?: number
   /** A muted note stays drawn but is not scheduled. */
   muted?: boolean
 }

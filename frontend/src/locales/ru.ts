@@ -123,6 +123,7 @@ export default {
     velocityLane: 'velocity',
     panLane: 'панорама',
     pitchLane: 'тон',
+    expressionLane: 'экспрессия',
     toolDraw: 'Рисовать',
     toolSelect: 'Выделять',
     toolPaint: 'Красить',
