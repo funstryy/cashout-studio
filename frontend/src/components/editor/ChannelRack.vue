@@ -585,15 +585,13 @@ defineExpose({ stop, openRoll })
           :class="channel.enabled === false ? 'opacity-45' : ''"
         >
           <div class="flex w-80 shrink-0 items-center gap-0.5 pr-2">
-            <button
-              type="button"
-              class="w-5 shrink-0 rounded text-[10px]"
-              :class="channel.enabled === false ? 'text-text-faint' : 'text-status-done'"
+            <DawButton
+              class="h-4 w-5 px-0"
+              :active="channel.enabled !== false"
+              accent="var(--color-status-done)"
               :title="t('rack.enabled')"
               @click="toggleEnabled(channel)"
-            >
-              ⏻
-            </button>
+            >⏻</DawButton>
             <button
               type="button"
               class="h-4 w-2 shrink-0 rounded-sm border border-black/50"
@@ -601,24 +599,19 @@ defineExpose({ stop, openRoll })
               :title="t('rack.color')"
               @click="cycleColor(channel)"
             ></button>
-            <button
-              type="button"
-              class="w-5 shrink-0 rounded px-0.5 text-[10px] font-semibold"
-              :class="channel.settings.muted ? 'bg-status-failed/30 text-status-failed' : 'text-text-dim hover:text-text'"
+            <DawButton
+              class="h-4 w-5 px-0"
+              :active="channel.settings.muted"
+              accent="var(--color-status-failed)"
               :title="t('rack.mute')"
               @click="channel.settings.muted = !channel.settings.muted; changed()"
-            >
-              M
-            </button>
-            <button
-              type="button"
-              class="w-5 shrink-0 rounded px-0.5 text-[10px] font-semibold"
-              :class="channel.settings.solo ? 'bg-accent1/30 text-text' : 'text-text-dim hover:text-text'"
+            >M</DawButton>
+            <DawButton
+              class="h-4 w-5 px-0"
+              :active="channel.settings.solo"
               :title="t('rack.solo')"
               @click="channel.settings.solo = !channel.settings.solo; changed()"
-            >
-              S
-            </button>
+            >S</DawButton>
             <input
               v-model="channel.name"
               type="text"
