@@ -310,9 +310,18 @@ zero-parameter result was a Cashout host-context bug, not an ABI boundary.
 **Open, plugin-specific:** pureLimit and Thorus enumerate their parameters and
 receive the host's changes (`changeBlocks` in `insertProbe` shows 32 delivered
 blocks), but their DSP output does not react in an offline render. That is
-their own automation behavior, not the host's enumeration. trueBalance crashes
-the engine process during load - plugin crash isolation is still an open
-requirement of the root specification.
+their own automation behavior, not the host's enumeration.
+
+**Crash guard.** trueBalance raised an uncaught MSVC C++ exception
+(`0xE06D7363`) during load, which killed the engine process: a MinGW
+`catch (...)` cannot intercept an MSVC exception unwinding through the host.
+The VST3 target now compiles with `-fms-extensions`, and the plugin load is
+wrapped in a SEH frame (`__try`/`__except` in a helper with no local objects,
+since a function needing C++ unwinding cannot contain `__try`). Loading
+trueBalance now answers
+`{'ok': false, 'error': 'the plugin raised a structured exception while loading'}`
+and the engine stays alive. This is load-time isolation, not the full
+out-of-process plugin isolation the root specification asks for.
 
 Diagnostics kept for future work: `hostRequestCid` in the insert reply, and
 `processCalls` / `changeBlocks` / `lastChangeId` in `insertProbe`.

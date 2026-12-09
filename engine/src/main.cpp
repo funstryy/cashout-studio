@@ -48,6 +48,35 @@
 namespace cashout {
 namespace {
 
+#if CASHOUT_ENGINE_VST3
+// A plugin is foreign native code. An exception thrown inside it cannot be
+// caught by a C++ catch(...) here: an MSVC-built plugin uses a different EH
+// model from this MinGW build, and the unwind terminates the process. SEH
+// sits below both, so the boundary is guarded there: a structured exception
+// costs the plugin load, not the session.
+VstInsert* loadInsertRaw (const std::string& path, double rate, std::uint32_t frames,
+                          std::string& error) {
+    return VstInsert::load (path, rate, frames, error).release ();
+}
+
+// Kept free of local objects on purpose: a function that needs C++ unwinding
+// cannot contain __try. If the plugin raises, the guarded frame is abandoned
+// (the half-built insert leaks) and the engine keeps its address space.
+VstInsert* loadInsertGuarded (const std::string& path, double rate, std::uint32_t frames,
+                              std::string& error) {
+#if defined(_MSC_VER) || defined(__clang__)
+    __try {
+        return loadInsertRaw (path, rate, frames, error);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        error = "the plugin raised a structured exception while loading";
+        return nullptr;
+    }
+#else
+    return loadInsertRaw (path, rate, frames, error);
+#endif
+}
+#endif
+
 constexpr int kDefaultPort = 9310;
 
 class Engine {
@@ -1134,8 +1163,9 @@ std::string Engine::handle(const std::string& line) {
         }
 
         std::string error;
-        auto insert = VstInsert::load(path, status.sampleRate > 0 ? status.sampleRate : 48000,
-                                      status.bufferFrames > 0 ? status.bufferFrames : 256, error);
+        std::unique_ptr<VstInsert> insert(loadInsertGuarded(
+            path, status.sampleRate > 0 ? status.sampleRate : 48000,
+            status.bufferFrames > 0 ? status.bufferFrames : 256, error));
         if (!insert) return reply(false, error);
 
         Command c;

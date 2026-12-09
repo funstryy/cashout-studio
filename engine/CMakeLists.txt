@@ -133,6 +133,11 @@ if(CASHOUT_ENGINE_VST3)
     target_include_directories(cashout_engine PRIVATE "${VST3_SDK_DIR}")
     target_link_libraries(cashout_engine PRIVATE sdk_hosting base pluginterfaces shlwapi)
     target_compile_definitions(cashout_engine PRIVATE CASHOUT_ENGINE_VST3=1)
+    # __try/__except guards plugin code; SEH is a Microsoft extension even on
+    # the MinGW target, and only clang implements it there.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        target_compile_options(cashout_engine PRIVATE -fms-extensions)
+    endif()
 else()
     target_compile_definitions(cashout_engine PRIVATE CASHOUT_ENGINE_VST3=0)
 endif()
