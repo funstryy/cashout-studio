@@ -1632,11 +1632,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                 :title="t('editor.zoom')"
                 @input="store.setZoom(Number(($event.target as HTMLInputElement).value))"
               />
-              <button
-                type="button"
-                class="rounded bg-panel-2 px-2 py-0.5 text-[10px] text-text-dim hover:text-text"
-                @click="onAddLaneClick"
-              >{{ t('editor.addTrack') }}</button>
+              <DawButton @click="onAddLaneClick">{{ t('editor.addTrack') }}</DawButton>
             </template>
 
           <div class="inset overflow-x-auto" @wheel="onTimelineWheel">
