@@ -40,6 +40,7 @@ import CoProducerPanel from '../../components/editor/CoProducerPanel.vue'
 import { defaultRack, newRackChannel, rackTotalSteps, renderRack } from '../../audio/channelRack'
 import * as pluginsApi from '../../api/plugins'
 import * as voicesApi from '../../api/voices'
+import { renderRackNative } from '../../api/rackRender'
 
 const props = defineProps<{ id: string }>()
 
@@ -48,6 +49,7 @@ const edition = useEditionStore()
 const collab = useCollabStore()
 const engine = useTimelineEngine()
 const native = useNativeTransport()
+const nativeAvailable = computed(() => native.available.value)
 const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
@@ -309,6 +311,42 @@ async function addRackChannel(payload: { sourceUrl: string; sourceLabel: string 
     store.commitSnapshot()
   } catch (e) {
     store.error = e instanceof Error ? e.message : String(e)
+  }
+}
+
+/**
+ * The other bounce: the same pattern, rendered by the native engine instead
+ * of Web Audio. Offline, so it works without an audio device, and it lands
+ * in the timeline exactly like the Web bounce does.
+ */
+async function bounceRackNative(repeats: number): Promise<void> {
+  rackBouncing.value = true
+  try {
+    const title = `${store.projectName} · ${t('rack.title')}`
+    const result = await renderRackNative({
+      rack: rack.value,
+      bpm: projectBpm(store.project),
+      repeats,
+      title,
+    })
+    const buffer = await decodeStem(result.audio_url)
+    buffers.value.set(result.audio_url, buffer)
+
+    const lane = store.addLane()
+    store.renameLane(lane.id, t('rack.title'))
+    store.addClip(lane.id, {
+      id: crypto.randomUUID(),
+      sourceUrl: result.audio_url,
+      sourceLabel: result.title,
+      timelineStart: store.playheadSec,
+      trimStart: 0,
+      trimEnd: buffer.duration,
+    })
+    if (result.approximated.length) store.error = result.approximated.join('; ')
+  } catch (e) {
+    store.error = e instanceof Error ? e.message : String(e)
+  } finally {
+    rackBouncing.value = false
   }
 }
 
@@ -1667,9 +1705,11 @@ onBeforeRouteLeave((_to, _from, next) => {
                 :buffers="buffers"
                 :bpm="projectBpm(store.project)"
                 :bouncing="rackBouncing"
+                :native-available="nativeAvailable"
                 @add-channel="addRackChannel"
                 @change="store.commitSnapshot()"
                 @bounce="bounceRack"
+                @bounce-native="bounceRackNative"
                 @open-plugins="(id) => (rackChannelForPlugins = id)"
               />
             </PanelFrame>

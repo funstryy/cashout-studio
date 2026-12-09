@@ -7,6 +7,7 @@ track the moment it exists.
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from pathlib import Path
@@ -15,6 +16,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Body, Depends, HTTPException
 
 from .. import db
+from .. import rack_render
 from ..native_engine import EngineUnavailable, capture_dir, engine
 from .routes_users import current_user_id
 
@@ -380,3 +382,23 @@ async def mastering_master(body: dict = Body(...), user_id: int = Depends(curren
     result["title"] = title
     result["audio_url"] = f"/api/tracks/{new_id}/audio"
     return result
+
+
+@router.post("/rack/render")
+async def render_rack_route(payload: dict = Body(...)):
+    """Renders a Channel Rack pattern through the native engine.
+
+    Offline: no audio device is opened, so this works even when the studio has
+    no output selected, and it uses the same mixer and sequencer the device
+    runs. The WAV joins the track library.
+    """
+    rack = payload.get("rack") or {}
+    bpm = float(payload.get("bpm") or 120)
+    repeats = int(payload.get("repeats") or 1)
+    title = str(payload.get("title") or "Pattern")
+    try:
+        return await asyncio.to_thread(rack_render.render_rack, rack, bpm, repeats, title)
+    except EngineUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None

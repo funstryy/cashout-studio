@@ -41,6 +41,8 @@ const props = defineProps<{
   buffers: Map<string, AudioBuffer>
   bpm: number
   bouncing?: boolean
+  /** Whether the native engine is installed: the native render needs it. */
+  nativeAvailable?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -48,6 +50,8 @@ const emit = defineEmits<{
   addChannel: [payload: { sourceUrl: string; sourceLabel: string }]
   change: []
   bounce: [repeats: number]
+  /** Render the pattern through the native engine instead of Web Audio. */
+  bounceNative: [repeats: number]
   openPlugins: [channelId: string]
 }>()
 
@@ -382,6 +386,15 @@ defineExpose({ stop, openRoll })
           @click="emit('bounce', Math.max(1, repeats))"
         >
           {{ bouncing ? t('rack.bouncing') : t('rack.bounce') }}
+        </button>
+        <button
+          type="button"
+          class="rounded-lg border border-accent2/60 bg-accent2/10 px-3 py-1 text-xs text-text disabled:opacity-40"
+          :disabled="!rack.channels.length || bouncing || !nativeAvailable"
+          :title="nativeAvailable ? t('rack.renderNativeHint') : t('rack.renderNativeUnavailable')"
+          @click="emit('bounceNative', Math.max(1, repeats))"
+        >
+          {{ t('rack.renderNative') }}
         </button>
       </div>
     </header>

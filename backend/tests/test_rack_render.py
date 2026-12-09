@@ -1,0 +1,127 @@
+"""Tests for the native rack render command sequence.
+
+Run with the backend interpreter:
+
+    python -m unittest discover -s backend/tests -v
+"""
+from __future__ import annotations
+
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "backend"))
+
+from app import rack_render  # noqa: E402
+
+
+def tiny_wav(path: Path) -> None:
+    frames = 480
+    data = b"".join(struct.pack("<ff", 0.1, 0.1) for _ in range(frames))
+    header = (
+        b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVE"
+        + b"fmt " + struct.pack("<IHHIIHH", 16, 3, 2, 48000, 48000 * 8, 8, 32)
+        + b"data" + struct.pack("<I", len(data))
+    )
+    path.write_bytes(header + data)
+
+
+def rack_document(sample_url: str) -> dict:
+    return {
+        "channels": [
+            {
+                "id": "c1",
+                "name": "Kick",
+                "sourceUrl": sample_url,
+                "steps": [True, False, True, False],
+                "settings": {"volume": 0.8, "pan": -0.2, "muted": False, "solo": False},
+                "enabled": True,
+            },
+            {
+                "id": "c2",
+                "name": "No sample",
+                "sourceUrl": "/api/tracks/999/audio",
+                "steps": [True],
+                "settings": {},
+            },
+        ],
+        "stepsPerBar": 4,
+        "bars": 1,
+        "swing": 0.0,
+    }
+
+
+class RackRenderTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.sample = self.dir / "kick.wav"
+        tiny_wav(self.sample)
+        self.calls: list[dict] = []
+
+        def fake_call(**command):
+            self.calls.append(command)
+            if command.get("cmd") == "renderRack":
+                tiny_wav(Path(command["path"]))
+            return {"ok": True}
+
+        self.patchers = [
+            mock.patch.object(rack_render.native_engine.engine, "call", side_effect=fake_call),
+            mock.patch.object(rack_render.db, "get_track", lambda track_id: {"audio_path": str(self.sample)} if track_id == 1 else None),
+            mock.patch.object(rack_render.db, "model_dir", lambda model: self.dir),
+            mock.patch.object(rack_render.db, "insert_track", lambda **kwargs: 7),
+        ]
+        for patcher in self.patchers:
+            patcher.start()
+
+    def tearDown(self) -> None:
+        for patcher in reversed(self.patchers):
+            patcher.stop()
+        self.tmp.cleanup()
+
+    def test_command_sequence(self) -> None:
+        result = rack_render.render_rack(rack_document("/api/tracks/1/audio"), 120, 1, "Test")
+        kinds = [call["cmd"] for call in self.calls]
+        self.assertIn("load", kinds)
+        self.assertIn("rackChannel", kinds)
+        self.assertIn("patternConfig", kinds)
+        self.assertIn("patternNote", kinds)
+        self.assertIn("renderRack", kinds)
+        # The transport is turned on for the render and off afterwards.
+        self.assertEqual(kinds[kinds.index("rackPlay")], "rackPlay")
+        self.assertEqual(self.calls[-1], {"cmd": "rackPlay", "play": False})
+        self.assertEqual(result["id"], 7)
+        self.assertEqual(result["audio_url"], "/api/tracks/7/audio")
+        self.assertEqual(result["channels"], 1)  # the missing sample is not claimed
+        self.assertEqual(result["notes"], 2)     # two lit steps
+        self.assertEqual(result["missingSamples"], ["No sample"])
+
+    def test_note_channel_uses_notes(self) -> None:
+        rack = rack_document("/api/tracks/1/audio")
+        rack["channels"][0] = {
+            "id": "c1", "name": "Lead", "sourceUrl": "/api/tracks/1/audio",
+            "steps": [False] * 4, "settings": {},
+            "notes": [
+                {"id": "n1", "start": 0.5, "key": 64, "velocity": 0.5, "length": 2},
+                {"id": "n2", "start": 1.0, "key": 67, "velocity": 1.0, "length": 1, "muted": True},
+            ],
+            "mode": "notes",
+        }
+        result = rack_render.render_rack(rack, 120, 1, "Test")
+        notes = [call for call in self.calls if call.get("cmd") == "patternNote"]
+        self.assertEqual(len(notes), 1)  # the muted note is skipped
+        self.assertEqual(notes[0]["key"], 64)
+        self.assertAlmostEqual(notes[0]["velocity"], 0.5)
+        self.assertEqual(result["notes"], 1)
+
+    def test_empty_rack_is_refused(self) -> None:
+        with self.assertRaises(ValueError):
+            rack_render.render_rack({"channels": []}, 120)
+
+
+if __name__ == "__main__":
+    unittest.main()
