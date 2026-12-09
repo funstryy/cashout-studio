@@ -134,6 +134,8 @@ def main() -> int:
             params = engine.call(cmd="insertParams", track=0, slot=0)
             count = int(params.get("count") or 0)
             print(f"parameters: {count} from {params.get('name')}")
+            probe = engine.call(cmd="insertProbe", track=0, slot=0)
+            print(f"probe: count={probe.get('count')} value(id 0) before={probe.get('before')} after={probe.get('after')}")
             if count == 0:
                 print("FAIL: the plugin reported no parameters")
                 return 1

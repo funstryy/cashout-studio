@@ -122,6 +122,25 @@ Also tried and still returning zero: `setComponentHandler` with a minimal
 host-side `IComponentHandler` (now attached in `VstInsert::load`), and
 enumerating with `getParameterInfo` instead of `getParameterCount`.
 
+## Runtime probe (2026-12-09)
+
+`insertProbe` reads parameter id 0, writes 0.25 through `setParamNormalized`, reads it again:
+
+| Plugin | count | value(id 0) before | after |
+|---|---:|---:|---:|
+| Cashout Mini Test (MinGW) | 1 | 1.0 | 0.25 |
+| Thorus (commercial) | 0 | 0.0 | 0.0 |
+
+The MinGW plugin round-trips, so the host's calls reach a working controller. The
+commercial controller answers without crashing, but reports no parameters and
+ignores the write - consistent with the interface call landing on a different
+implementation (ABI boundary) or the controller exposing nothing without its
+editor. Reordering `setComponentState` before activation (the correct host
+order, now done) did not change it.
+
+Next experiments, not done: inspect the controller's vtable entries and check
+whether they point inside the loaded plugin module; or build the host with MSVC.
+
 One more discriminator, now in the load reply: the component cast to
 `IEditController`. It returns -1 for the commercial plugins, i.e. they are
 properly split component/controller designs and the controller instance from

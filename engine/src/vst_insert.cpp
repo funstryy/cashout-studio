@@ -247,11 +247,10 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
         }
 
         impl.allocate();
-        if (!impl.activate(error)) return nullptr;
 
-        // A fresh controller often has no parameters until it is given the
-        // component's state - that is where many plugins create them. This is
-        // the standard host step, and without it every plugin reported zero.
+        // The component's state goes to the controller BEFORE activation -
+        // the host order the VST3 lifecycle expects. Many plugins build their
+        // parameter list here, and doing it after setActive was too late.
         if (impl.controller && impl.component) {
             MemoryStream state;
             if (impl.component->getState(&state) == kResultOk) {
@@ -259,6 +258,8 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
                 impl.controller->setComponentState(&state);
             }
         }
+
+        if (!impl.activate(error)) return nullptr;
 
         // The parameter map: index -> stable ParamID. Built once, on the
         // control thread, from the controller that is now connected.
@@ -333,6 +334,11 @@ int VstInsert::parameterCount() const {
 int VstInsert::controllerParameterCount() const {
     auto& impl = *impl_;
     return impl.controller ? static_cast<int>(impl.controller->getParameterCount()) : -1;
+}
+
+double VstInsert::parameterValueById(std::uint32_t id) const {
+    auto& impl = *impl_;
+    return impl.controller ? impl.controller->getParamNormalized(static_cast<ParamID>(id)) : -1.0;
 }
 
 int VstInsert::componentParameterCount() const {

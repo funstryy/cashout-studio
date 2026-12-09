@@ -62,6 +62,8 @@ public:
     // and nothing else, which is a mistake this codebase has already made
     // once.
     void setParameter(std::uint32_t id, double normalised);
+    /** Reads a parameter's normalized value by stable ParamID (control thread). */
+    double parameterValueById(std::uint32_t id) const;
 
 private:
     VstInsert();

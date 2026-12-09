@@ -1187,8 +1187,7 @@ std::string Engine::handle(const std::string& line) {
         return w.str();
     }
 
-    if (cmd == "insertParamId") {
-        // Stable-ID control, used by automation and the acceptance test.
+    if (cmd == "insertParamId") {        // Stable-ID control, used by automation and the acceptance test.
         const int track = static_cast<int>(integer("track", 0));
         const int slot = static_cast<int>(integer("slot", 0));
         const auto id = static_cast<std::uint32_t>(integer("id", 0));
@@ -1197,6 +1196,28 @@ std::string Engine::handle(const std::string& line) {
         if (it == vstSlots_.end()) return reply(false, "no VST3 insert in that slot");
         it->second->setParameter(id, value);
         return reply(true);
+    }
+
+    if (cmd == "insertProbe") {
+        // Runtime diagnostic for the ABI investigation: does a parameter
+        // write/read round-trip on this plugin's controller?
+        const int track = static_cast<int>(integer("track", 0));
+        const int slot = static_cast<int>(integer("slot", 0));
+        auto it = vstSlots_.find({track, slot});
+        if (it == vstSlots_.end()) return reply(false, "no VST3 insert in that slot");
+        VstInsert* vst = it->second;
+        const double before = vst->parameterValueById(0);
+        vst->setParameter(0u, 0.25);
+        const double after = vst->parameterValueById(0);
+
+        json::Writer w;
+        w.openObject()
+            .field("ok", true)
+            .field("count", static_cast<long long>(vst->controllerParameterCount()))
+            .field("before", before)
+            .field("after", after)
+            .closeObject();
+        return w.str();
     }
 #endif
 
