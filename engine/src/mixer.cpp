@@ -66,6 +66,8 @@ void Mixer::prepare(double sampleRate, std::uint32_t maxFrames) {
     // recoverable instead of gone.
     capture_.reset(static_cast<std::size_t>(sampleRate_ * 30.0), 2);
 
+    input_.prepare(sampleRate_, maxFrames_);
+
     sequencer_.prepare(sampleRate_);
 }
 
@@ -256,6 +258,21 @@ void Mixer::drainCommands() {
                 if (auto* lane = automation_.find(command.automationId)) lane->enabled = command.flagB;
                 break;
             }
+            case CommandType::InputMonitor: {
+                inputMonitor_ = command.flagA;
+                inputMonitorGain_ = command.gain;
+                break;
+            }
+            case CommandType::InputRecord: {
+                input_.setRecording(command.flagA);
+                break;
+            }
+            case CommandType::InputInject: {
+                // Deterministic input for tests and for feeding an already
+                // decoded file through the same path a capture device uses.
+                if (command.buffer != nullptr) injectInput(*command.buffer);
+                break;
+            }
             case CommandType::None:
             default:
                 break;
@@ -335,6 +352,33 @@ void Mixer::applyAutomation(double seconds) {
                 break;
         }
     }
+}
+
+void Mixer::injectInput(const AudioBuffer& buffer) {
+    const int channels = buffer.channelCount();
+    if (channels <= 0) return;
+    const auto& left = buffer.channels[0];
+    const auto& right = buffer.channels[channels > 1 ? 1 : 0];
+    const std::size_t frames = left.size();
+    float chunk[256 * 2];
+    std::size_t done = 0;
+    while (done < frames) {
+        const std::size_t n = (std::min)(std::size_t{256}, frames - done);
+        for (std::size_t i = 0; i < n; ++i) {
+            chunk[i * 2] = left[done + i];
+            chunk[i * 2 + 1] = right[done + i];
+        }
+        input_.input().write(chunk, n);
+        done += n;
+    }
+}
+
+std::size_t Mixer::takeRecorded(std::vector<float>& out) {
+    // Control thread: allocation is allowed here, unlike in the callback.
+    std::vector<float> temp(input_.recorded().capacityFrames() * 2, 0.0f);
+    const std::size_t frames = input_.recorded().read(temp.data(), input_.recorded().capacityFrames());
+    out.assign(temp.begin(), temp.begin() + static_cast<std::ptrdiff_t>(frames * 2));
+    return frames;
 }
 
 void Mixer::render(float* out, std::uint32_t frames, int channels) {
@@ -470,6 +514,23 @@ void Mixer::render(float* out, std::uint32_t frames, int channels) {
         }
         decayPeak(track.peakL, peakL);
         decayPeak(track.peakR, peakR);
+    }
+
+    // Input: monitor and/or record through the same rings a capture device
+    // feeds. The ring is read even when monitoring is off, so a take is never
+    // lost because the monitor was muted.
+    if (inputMonitor_ || input_.recording()) {
+        float* inputScratch = input_.scratch();
+        const std::size_t got = input_.input().read(inputScratch, frames);
+        if (got > 0) {
+            if (input_.recording()) input_.recorded().write(inputScratch, got);
+            if (inputMonitor_) {
+                for (std::size_t i = 0; i < got; ++i) {
+                    masterL_[i] += inputScratch[i * 2] * inputMonitorGain_;
+                    masterR_[i] += inputScratch[i * 2 + 1] * inputMonitorGain_;
+                }
+            }
+        }
     }
 
     float* masterChannels[2] = {masterL_.data(), masterR_.data()};

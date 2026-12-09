@@ -867,6 +867,48 @@ std::string Engine::handle(const std::string& line) {
         return reply(mixer_.post(c));
     }
 
+    if (cmd == "monitor") {
+        Command c;
+        c.type = CommandType::InputMonitor;
+        c.flagA = flag("enabled", true);
+        c.gain = static_cast<float>(number("gain", 1.0));
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "recordInput") {
+        Command c;
+        c.type = CommandType::InputRecord;
+        c.flagA = flag("start", true);
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "inputInject") {
+        // Deterministic input for tests (the WASAPI input feeds the same ring).
+        const std::string id = text("id");
+        auto it = prepared_.find(id);
+        if (it == prepared_.end()) return reply(false, "load the sample first (load id path)");
+        Command c;
+        c.type = CommandType::InputInject;
+        c.buffer = it->second.get();
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "saveRecording") {
+        const std::string path = text("path");
+        if (path.empty()) return reply(false, "saveRecording needs a path");
+        std::vector<float> audio;
+        const std::size_t frames = mixer_.takeRecorded(audio);
+        if (frames == 0) return reply(false, "nothing was recorded");
+        const auto rate = static_cast<std::uint32_t>(mixer_.inputSampleRate());
+        std::string error;
+        if (!writeWavFile(path, audio.data(), frames, 2, rate, error)) return reply(false, error);
+        json::Writer w;
+        w.openObject().field("ok", true).field("path", path)
+            .field("frames", static_cast<long long>(frames))
+            .field("seconds", static_cast<double>(frames) / (rate > 0 ? rate : 48000)).closeObject();
+        return w.str();
+    }
+
     if (cmd == "meters") {
         json::Writer w;
         w.openObject().field("ok", true).openArray("tracks");

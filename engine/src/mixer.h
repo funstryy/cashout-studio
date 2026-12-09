@@ -19,6 +19,7 @@
 #include "lockfree.h"
 #include "sequencer.h"
 #include "automation.h"
+#include "input_capture.h"
 
 namespace cashout {
 
@@ -70,6 +71,9 @@ enum class CommandType : std::uint8_t {
     AutoPoint,       // automationId, automationPosition (0..1), automationValue, automationCurve
     AutoClear,       // every automation lane
     AutoEnable,      // automationId, flagB
+    InputMonitor,    // flagA enabled, gain
+    InputRecord,     // flagA start/stop
+    InputInject,     // buffer: deterministic test/development input
 };
 
 // Deliberately trivially copyable and pointer-only: this crosses to the
@@ -187,6 +191,15 @@ public:
     void liveParameter(int channel, int parameter, float value) { sequencer_.liveParameter(channel, parameter, value); }
     void panic() { sequencer_.panic(); }
 
+    // Input monitoring and recording. The monitor mix is applied on the audio
+    // thread; the recorded ring is drained from the control thread after a take.
+    void setInputMonitor(bool enabled, float gain) { inputMonitor_ = enabled; inputMonitorGain_ = gain; }
+    void setInputRecording(bool recording) { input_.setRecording(recording); }
+    void injectInput(const AudioBuffer& buffer);
+    /** Drains the recorded take into `out` (interleaved stereo). Returns frames. */
+    std::size_t takeRecorded(std::vector<float>& out);
+    double inputSampleRate() const { return input_.sampleRate(); }
+
     MixerSnapshot snapshot() const;
     void trackPeaks(int track, float& left, float& right) const;
 
@@ -206,6 +219,10 @@ private:
      *  when a pattern starts or the transport is seeked. Atomic because the
      *  control thread reads it through snapshot(). */
     std::atomic<double> transportSeconds_{0.0};
+
+    InputCapture input_;
+    bool inputMonitor_{false};
+    float inputMonitorGain_{1.0f};
 
     TrackState tracks_[kMaxTracks];
     ClipState clips_[kMaxClips];

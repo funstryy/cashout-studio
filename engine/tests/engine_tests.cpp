@@ -747,6 +747,58 @@ int main() {
         CHECK(rms(renderSend(true), 0.05, 0.2) > rms(renderSend(false), 0.05, 0.2) * 1.3);
     }
 
+    // ── 25. input monitoring and recording ──────────────────────────────
+    {
+        auto mixerOwner = std::make_unique<Mixer>();
+        Mixer& mixer = *mixerOwner;
+        mixer.prepare(kRate, kBlock);
+        auto inputTone = tone(0.2, 440.0);
+
+        Command inject;
+        inject.type = CommandType::InputInject;
+        inject.buffer = inputTone.get();
+        post(mixer, inject);
+        Command monitor;
+        monitor.type = CommandType::InputMonitor;
+        monitor.flagA = true;
+        monitor.gain = 1.0f;
+        post(mixer, monitor);
+
+        const auto monitored = render(mixer, 40);
+        CHECK(rms(monitored, 0.01, 0.15) > 0.01);
+
+        // With the monitor off the input is inaudible but still recorded.
+        Command off;
+        off.type = CommandType::InputMonitor;
+        off.flagA = false;
+        post(mixer, off);
+        Command record;
+        record.type = CommandType::InputRecord;
+        record.flagA = true;
+        post(mixer, record);
+        Command inject2;
+        inject2.type = CommandType::InputInject;
+        inject2.buffer = inputTone.get();
+        post(mixer, inject2);
+
+        const auto whileRecording = render(mixer, 40);
+        CHECK(rms(whileRecording, 0.01, 0.15) < 0.0001);
+
+        Command stop;
+        stop.type = CommandType::InputRecord;
+        stop.flagA = false;
+        post(mixer, stop);
+        render(mixer, 1);
+
+        std::vector<float> recorded;
+        const std::size_t recordedFrames = mixer.takeRecorded(recorded);
+        CHECK(recordedFrames > 0);
+        CHECK(recorded.size() == recordedFrames * 2);
+        float peak = 0.0f;
+        for (const float sample : recorded) peak = (std::max)(peak, std::fabs(sample));
+        CHECK(peak > 0.1f); // the injected tone really landed in the take
+    }
+
     std::printf(failures == 0 ? "\nall engine tests passed\n" : "\n%d engine test(s) failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
