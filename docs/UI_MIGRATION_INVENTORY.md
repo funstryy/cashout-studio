@@ -23,7 +23,7 @@ means the surface uses the shared primitives (`DawButton`, `DawDialog`,
 | 14 | Plugin windows | NOT MIGRATED | native plugin editors are the plugin's own UI |
 | 15 | Audio settings | MIGRATED | `0cb2ffb` |
 | 16 | MIDI settings | MIGRATED | `8f504c5` |
-| 17 | Project settings | PARTIAL | project name is in the transport; no dedicated page |
+| 17 | Project settings | MIGRATED | `ProjectSettingsDialog`: name, tempo, loop region, master volume, timeline zoom, track/schema readout; opened from File ▸ Project settings |
 | 18 | Preferences | MIGRATED | `cfcfdc3`, edition line `e9169a9` |
 | 19 | Multiplayer presentation | NOT MIGRATED | `CollabPanel.vue` is inside the protected-AI manifest |
 | 20 | AI workspace | NOT MIGRATED | AI views are inside the protected-AI manifest |
