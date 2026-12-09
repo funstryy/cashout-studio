@@ -825,19 +825,15 @@ onBeforeUnmount(() => {
         <DawButton class="h-6" :title="t('pianoRoll.midiImport')" @click="midiInput?.click()">MIDI↑</DawButton>
         <input ref="midiInput" type="file" accept=".mid,.midi,audio/midi" class="hidden" @change="onMidiFile" />
 
-        <button
+        <DawButton
           v-if="channel.mode === 'notes'"
-          type="button"
-          class="rounded border border-border px-2 py-1 text-[11px] text-text-dim hover:text-text"
           :title="t('pianoRoll.useStepsHint')"
           @click="useSteps"
         >
           {{ t('pianoRoll.useSteps') }}
-        </button>
-        <button type="button" class="rounded border border-border px-2 py-1 text-[11px] text-text-dim hover:text-status-failed" @click="clearAll">
-          {{ t('pianoRoll.clear') }}
-        </button>
-        <button type="button" class="px-1 text-text-dim hover:text-text" @click="emit('close')">✕</button>
+        </DawButton>
+        <DawButton @click="clearAll">{{ t('pianoRoll.clear') }}</DawButton>
+        <DawButton variant="ghost" @click="emit('close')">✕</DawButton>
       </div>
     </header>
 
