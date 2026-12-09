@@ -22,6 +22,7 @@ import {
 } from '../../audio/automationModel'
 import type { AutomationTarget } from '../../audio/automationModel'
 import type { AutomationClip, AutomationPoint } from '../../audio/timelineTypes'
+import DawButton from '../shared/daw/DawButton.vue'
 
 const props = defineProps<{
   clips: AutomationClip[]
@@ -171,12 +172,10 @@ function toggle(clip: AutomationClip, field: 'enabled' | 'loop') {
       <select v-model="targetToAdd" class="min-w-0 flex-1 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text">
         <option v-for="target in targets" :key="target.id" :value="target.id">{{ target.label }}</option>
       </select>
-      <button
-        type="button"
-        class="key px-2 py-0.5 text-[10px]"
+      <DawButton
         :disabled="!targets.length"
         @click="addClip"
-      >{{ t('automation.add') }}</button>
+      >{{ t('automation.add') }}</DawButton>
     </div>
     <p v-if="!targets.length" class="text-[10px] text-text-faint">{{ t('automation.noTargets') }}</p>
 
@@ -189,10 +188,10 @@ function toggle(clip: AutomationClip, field: 'enabled' | 'loop') {
           :class="selectedId === clip.id ? 'border-accent1/60 bg-accent1/10 text-text' : 'border-border bg-panel text-text-dim hover:text-text'"
           @click="emit('select', clip.id); selectedPoint = null"
         >{{ targetLabel(clip.target) }}</button>
-        <button type="button" class="key h-4 w-4 text-[9px]" :class="clip.enabled ? 'key-on' : ''" @click="toggle(clip, 'enabled')">●</button>
-        <button type="button" class="key h-4 w-4 text-[9px]" :class="clip.loop ? 'key-on' : ''" @click="toggle(clip, 'loop')">↻</button>
-        <button type="button" class="key h-4 w-4 text-[9px]" @click="duplicateClip(clip)">⧉</button>
-        <button type="button" class="key h-4 w-4 text-[9px] text-status-failed" @click="removeClip(clip.id)">✕</button>
+        <DawButton class="h-4 w-4 px-0" :active="clip.enabled" @click="toggle(clip, 'enabled')">●</DawButton>
+        <DawButton class="h-4 w-4 px-0" :active="clip.loop" @click="toggle(clip, 'loop')">↻</DawButton>
+        <DawButton class="h-4 w-4 px-0" @click="duplicateClip(clip)">⧉</DawButton>
+        <DawButton class="h-4 w-4 px-0" variant="danger" @click="removeClip(clip.id)">✕</DawButton>
       </li>
     </ul>
 
