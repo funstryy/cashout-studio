@@ -14,17 +14,20 @@ const LABEL_KEYS: Record<JobStatus, string> = {
   cancelled: 'jobStatus.cancelled',
 }
 const COLORS: Record<JobStatus, string> = {
-  queued: 'bg-status-queued/15 text-status-queued',
-  running: 'bg-status-running/15 text-status-running',
-  done: 'bg-status-done/15 text-status-done',
-  failed: 'bg-status-failed/15 text-status-failed',
-  cancelled: 'bg-status-cancelled/15 text-status-cancelled',
+  queued: 'text-status-queued',
+  running: 'text-status-running',
+  done: 'text-status-done',
+  failed: 'text-status-failed',
+  cancelled: 'text-status-cancelled',
 }
 </script>
 
 <template>
-  <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium" :class="COLORS[status]">
-    <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+  <span
+    class="inline-flex items-center gap-1.5 rounded-sm border border-border bg-panel-2/60 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider"
+    :class="COLORS[status]"
+  >
+    <span class="led h-[5px] w-[5px] bg-current"></span>
     {{ t(LABEL_KEYS[status]) }}
   </span>
 </template>
