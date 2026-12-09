@@ -192,6 +192,9 @@ def collect_native_engine() -> None:
     """
     print("\n== Copying the native audio engine ==")
     for candidate in (
+        # The VST3-enabled build is the full DAW engine (plugin hosting
+        # included), so it is preferred over a plain core build.
+        ROOT / "engine" / "build-vst3" / "cashout_engine.exe",
         ROOT / "engine" / "build" / "Release" / "cashout_engine.exe",
         ROOT / "engine" / "build-core" / "Release" / "cashout_engine.exe",
         # Single-config generators (Ninja/Makefiles) have no Release folder.
