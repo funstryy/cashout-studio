@@ -537,6 +537,48 @@ std::string Engine::handle(const std::string& line) {
         return reply(mixer_.post(c));
     }
 
+    // ── automation ──────────────────────────────────────────────────────
+    if (cmd == "autoLane") {
+        Command c;
+        c.type = CommandType::AutoLane;
+        c.automationId = static_cast<int>(integer("id", -1));
+        c.automationKind = static_cast<int>(integer("kind", 0));
+        c.track = static_cast<int>(integer("track", 0));
+        c.slot = static_cast<int>(integer("slot", 0));
+        c.paramIndex = static_cast<int>(integer("param", 0));
+        c.automationStart = number("start", 0.0);
+        c.automationLength = number("length", 10.0);
+        c.flagA = flag("loop", true);
+        c.flagB = flag("enabled", true);
+        if (c.automationId < 0) return reply(false, "autoLane needs an id");
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "autoPoint") {
+        Command c;
+        c.type = CommandType::AutoPoint;
+        c.automationId = static_cast<int>(integer("id", -1));
+        c.automationPosition = number("position", 0.0);
+        c.automationValue = static_cast<float>(number("value", 0.0));
+        c.automationCurve = static_cast<int>(integer("curve", 1));
+        if (c.automationId < 0) return reply(false, "autoPoint needs an id");
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "autoEnable") {
+        Command c;
+        c.type = CommandType::AutoEnable;
+        c.automationId = static_cast<int>(integer("id", -1));
+        c.flagB = flag("enabled", true);
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "autoClear") {
+        Command c;
+        c.type = CommandType::AutoClear;
+        return reply(mixer_.post(c));
+    }
+
     if (cmd == "patternConfig") {
         Command c;
         c.type = CommandType::PatternConfig;

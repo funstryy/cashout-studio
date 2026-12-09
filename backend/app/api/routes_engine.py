@@ -394,11 +394,12 @@ async def render_rack_route(payload: dict = Body(...)):
     """
     rack = payload.get("rack") or {}
     lanes = payload.get("lanes") or []
+    automation = payload.get("automation") or []
     bpm = float(payload.get("bpm") or 120)
     repeats = int(payload.get("repeats") or 1)
     title = str(payload.get("title") or "Pattern")
     try:
-        return await asyncio.to_thread(rack_render.render_rack, rack, bpm, repeats, title, lanes)
+        return await asyncio.to_thread(rack_render.render_rack, rack, bpm, repeats, title, lanes, automation)
     except EngineUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
     except ValueError as exc:

@@ -53,6 +53,14 @@ _EFFECT_MAP: dict[str, tuple[str, dict[str, int]]] = {
     "pan": ("stereo", {"pan": 1}),
 }
 
+# Automation target strings (see the frontend's AutomationClip):
+#   instrument:<channel>:<param>   effect:<track>:<slot>:<param>
+#   mixer:<track>:volume|pan       insert-bypass:<track>:<slot>
+_AUTOMATION_TARGET = re.compile(
+    r"^(instrument|effect|mixer|insert-bypass):(\d+)(?::(\d+))?(?::([A-Za-z0-9_]+))?$"
+)
+_CURVE_INDEX = {"step": 0, "linear": 1, "smooth": 2}
+
 
 def _sanitize(name: str) -> str:
     keep = [c if (c.isalnum() or c in "-_ ") else "_" for c in name]
@@ -236,8 +244,61 @@ def apply_lane_effects(lanes: list[dict]) -> dict:
     return {"effects": count, "unsupportedEffects": unsupported}
 
 
+def apply_automation(clips: list[dict]) -> dict:
+    """Rebuilds the project's automation clips in the native engine.
+
+    Target strings are parsed here, on the Cashout side, so the engine only
+    sees resolved parameter addresses. A target that cannot be resolved is
+    reported and its clip skipped - never silently dropped from the project.
+    """
+    engine = native_engine.engine
+    count = 0
+    unsupported: list[str] = []
+    for index, clip in enumerate(clips or []):
+        target = str(clip.get("target") or "")
+        match = _AUTOMATION_TARGET.match(target)
+        if match is None:
+            unsupported.append(target)
+            continue
+        kind, first, second, last = match.group(1), match.group(2), match.group(3), match.group(4)
+        if kind == "instrument":
+            automation_kind, track, slot = 0, int(first), 0
+            param = _INSTRUMENT_PARAMS.get(last or "", 0)
+        elif kind == "effect":
+            automation_kind, track, slot = 1, int(first), int(second or 0)
+            param = int(last or 0)
+        elif kind == "mixer":
+            automation_kind = 3 if last == "pan" else 2
+            track, slot, param = int(first), 0, 0
+        else:  # insert-bypass
+            automation_kind, track, slot, param = 4, int(first), int(second or 0), 0
+
+        lane_id = index + 1
+        _must(
+            engine.call(
+                cmd="autoLane", id=lane_id, kind=automation_kind, track=track, slot=slot,
+                param=param, start=float(clip.get("startSec") or 0),
+                length=float(clip.get("lengthSec") or 1),
+                loop=bool(clip.get("loop", True)), enabled=bool(clip.get("enabled", True)),
+            ),
+            "create an automation lane",
+        )
+        for point in clip.get("points") or []:
+            _must(
+                engine.call(
+                    cmd="autoPoint", id=lane_id,
+                    position=max(0.0, min(1.0, float(point.get("position") or 0))),
+                    value=float(point.get("value") or 0),
+                    curve=_CURVE_INDEX.get(str(point.get("curve") or "linear"), 1),
+                ),
+                "write an automation point",
+            )
+        count += 1
+    return {"automationClips": count, "unsupportedAutomationTargets": unsupported}
+
+
 def render_rack(rack: dict, bpm: float, repeats: int = 1, title: str = "Pattern",
-                lanes: list[dict] | None = None) -> dict:
+                lanes: list[dict] | None = None, automation: list[dict] | None = None) -> dict:
     """Programs the pattern, renders it offline and adds the WAV to the library."""
     if not rack.get("channels"):
         raise ValueError("the rack has no channels")
@@ -248,6 +309,7 @@ def render_rack(rack: dict, bpm: float, repeats: int = 1, title: str = "Pattern"
 
     summary = sync_rack(rack, bpm)
     summary.update(apply_lane_effects(lanes or []))
+    summary.update(apply_automation(automation or []))
 
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     target = db.model_dir("upload") / f"{stamp}_{_sanitize(title)}.wav"

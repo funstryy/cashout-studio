@@ -18,6 +18,7 @@
 #include "audio_buffer.h"
 #include "lockfree.h"
 #include "sequencer.h"
+#include "automation.h"
 
 namespace cashout {
 
@@ -63,6 +64,10 @@ enum class CommandType : std::uint8_t {
     RackParam,       // track = channel, paramIndex, value
     InsertParameter, // track (-1 master), slot, paramIndex, value
     InsertBypass,    // track (-1 master), slot, flagA
+    AutoLane,        // automationId, automationKind, track, slot, paramIndex, automationStart, automationLength, flagA loop, flagB enabled
+    AutoPoint,       // automationId, automationPosition (0..1), automationValue, automationCurve
+    AutoClear,       // every automation lane
+    AutoEnable,      // automationId, flagB
 };
 
 // Deliberately trivially copyable and pointer-only: this crosses to the
@@ -77,6 +82,14 @@ struct Command {
     Instrument* instrument{nullptr};
     /** Parameter index for RackParam / InsertParameter. */
     int paramIndex{0};
+    /** Automation payload (see CommandType::AutoLane / AutoPoint). */
+    int automationId{-1};
+    int automationKind{0};
+    double automationStart{0.0};
+    double automationLength{10.0};
+    double automationPosition{0.0};
+    float automationValue{0.0f};
+    int automationCurve{1};
     InsertProcessor* insert{nullptr};
     std::int64_t startFrame{0};
     std::int64_t trimStartFrame{0};
@@ -164,8 +177,14 @@ public:
 private:
     void drainCommands();
     void renderClips(std::uint32_t frames, std::int64_t position);
+    void applyAutomation(double seconds);
 
     SpscQueue<Command, 4096> commands_;
+
+    AutomationState automation_;
+    /** Seconds on the project clock. Advanced while anything plays, reset
+     *  when a pattern starts or the transport is seeked. */
+    double transportSeconds_{0.0};
 
     TrackState tracks_[kMaxTracks];
     ClipState clips_[kMaxClips];

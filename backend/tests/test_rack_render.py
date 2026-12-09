@@ -158,6 +158,36 @@ class RackRenderTests(unittest.TestCase):
         self.assertEqual(result["effects"], 1)
         self.assertEqual(result["unsupportedEffects"], ["gain"])
 
+    def test_automation_clips_are_mapped_to_parameter_targets(self) -> None:
+        automation = [
+            {
+                "id": "a1", "target": "instrument:0:cutoff", "startSec": 0, "lengthSec": 2,
+                "loop": False, "enabled": True,
+                "points": [
+                    {"position": 0, "value": 200, "curve": "linear"},
+                    {"position": 1, "value": 3000, "curve": "smooth"},
+                ],
+            },
+            {
+                "id": "a2", "target": "mixer:1:volume", "startSec": 1, "lengthSec": 4,
+                "loop": True, "enabled": True,
+                "points": [{"position": 0, "value": 0.5, "curve": "step"}],
+            },
+            {"id": "a3", "target": "bogus:1", "startSec": 0, "lengthSec": 1, "points": []},
+        ]
+        result = rack_render.render_rack(
+            rack_document("/api/tracks/1/audio"), 120, 1, "Test", [], automation
+        )
+        lanes = [call for call in self.calls if call["cmd"] == "autoLane"]
+        self.assertEqual(len(lanes), 2)
+        self.assertEqual((lanes[0]["kind"], lanes[0]["param"]), (0, 7))  # instrument cutoff
+        self.assertEqual(lanes[0]["loop"], False)
+        self.assertEqual(lanes[1]["kind"], 2)  # mixer volume
+        points = [call for call in self.calls if call["cmd"] == "autoPoint"]
+        self.assertEqual([p["curve"] for p in points], [1, 2, 0])
+        self.assertEqual(result["automationClips"], 2)
+        self.assertEqual(result["unsupportedAutomationTargets"], ["bogus:1"])
+
 
 if __name__ == "__main__":
     unittest.main()

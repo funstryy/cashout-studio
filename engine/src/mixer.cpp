@@ -128,11 +128,16 @@ void Mixer::drainCommands() {
                 break;
             }
             case CommandType::Transport: {
+                const bool was = playing_.load(std::memory_order_acquire);
                 playing_.store(command.flagA, std::memory_order_release);
+                if (command.flagA && !was) {
+                    transportSeconds_ = static_cast<double>(position_.load(std::memory_order_acquire)) / sampleRate_;
+                }
                 break;
             }
             case CommandType::Seek: {
                 position_.store(command.startFrame, std::memory_order_release);
+                transportSeconds_ = static_cast<double>(command.startFrame) / sampleRate_;
                 break;
             }
             case CommandType::SetLoop: {
@@ -168,7 +173,10 @@ void Mixer::drainCommands() {
                 break;
             }
             case CommandType::RackTransport: {
+                const bool was = sequencer_.playing();
                 sequencer_.setPlaying(command.flagA);
+                // A pattern starts at the top, so automation does too.
+                if (command.flagA && !was) transportSeconds_ = 0.0;
                 break;
             }
             case CommandType::RackParam: {
@@ -194,6 +202,38 @@ void Mixer::drainCommands() {
                     insert = tracks_[command.track].inserts[command.slot];
                 }
                 if (insert != nullptr) insert->setBypassed(command.flagA);
+                break;
+            }
+            case CommandType::AutoLane: {
+                auto* lane = automation_.upsert(command.automationId);
+                if (lane == nullptr) break;
+                lane->kind = static_cast<AutomationTargetKind>(command.automationKind);
+                lane->track = command.track;
+                lane->slot = command.slot;
+                lane->param = command.paramIndex;
+                lane->startSeconds = command.automationStart;
+                lane->lengthSeconds = (std::max)(0.001, command.automationLength);
+                lane->loop = command.flagA;
+                lane->enabled = command.flagB;
+                break;
+            }
+            case CommandType::AutoPoint: {
+                auto* lane = automation_.find(command.automationId);
+                if (lane == nullptr || lane->pointCount >= kMaxAutomationPoints) break;
+                lane->points[lane->pointCount++] = AutomationPoint{
+                    command.automationPosition,
+                    command.automationValue,
+                    static_cast<AutomationCurve>(command.automationCurve),
+                };
+                sortAutomationPoints(*lane);
+                break;
+            }
+            case CommandType::AutoClear: {
+                automation_.clear();
+                break;
+            }
+            case CommandType::AutoEnable: {
+                if (auto* lane = automation_.find(command.automationId)) lane->enabled = command.flagB;
                 break;
             }
             case CommandType::None:
@@ -242,12 +282,53 @@ void Mixer::renderClips(std::uint32_t frames, std::int64_t position) {
     }
 }
 
+void Mixer::applyAutomation(double seconds) {
+    for (int i = 0; i < automation_.laneCount; ++i) {
+        const auto& lane = automation_.lanes[i];
+        float value = 0.0f;
+        if (!evaluateAutomation(lane, seconds, value)) continue;
+        switch (lane.kind) {
+            case AutomationTargetKind::Instrument:
+                // The instrument is found by the sequencer, which owns the
+                // channel -> instrument map.
+                sequencer_.setChannelParameter(lane.track, lane.param, value);
+                break;
+            case AutomationTargetKind::Effect:
+            case AutomationTargetKind::InsertBypass: {
+                if (lane.track < 0 || lane.track >= kMaxTracks) break;
+                if (lane.slot < 0 || lane.slot >= kMaxInsertsPerTrack) break;
+                auto* insert = tracks_[lane.track].inserts[lane.slot];
+                if (insert == nullptr) break;
+                if (lane.kind == AutomationTargetKind::InsertBypass) insert->setBypassed(value > 0.5f);
+                else insert->setParameter(lane.param, value);
+                break;
+            }
+            case AutomationTargetKind::MixerVolume:
+                if (lane.track >= 0 && lane.track < kMaxTracks) {
+                    tracks_[lane.track].gain = (std::max)(0.0f, value);
+                }
+                break;
+            case AutomationTargetKind::MixerPan:
+                if (lane.track >= 0 && lane.track < kMaxTracks) {
+                    tracks_[lane.track].pan = (std::max)(-1.0f, (std::min)(1.0f, value));
+                }
+                break;
+        }
+    }
+}
+
 void Mixer::render(float* out, std::uint32_t frames, int channels) {
     drainCommands();
 
     if (frames > maxFrames_) frames = maxFrames_;
     const bool playing = playing_.load(std::memory_order_acquire);
     std::int64_t position = position_.load(std::memory_order_acquire);
+
+    // Automation is evaluated at the block's start, before anything renders,
+    // so a parameter change applies to the whole block it belongs to. The
+    // clock is shared by song and pattern playback, so it is deterministic
+    // whichever one is running.
+    applyAutomation(transportSeconds_);
 
     // Clear only the tracks that could be written this block. Clearing all
     // 128 every time costs more than the clips do at small buffer sizes.
@@ -374,6 +455,11 @@ void Mixer::render(float* out, std::uint32_t frames, int channels) {
             position = loopStart + ((position - loopStart) % (loopEnd - loopStart));
         }
         position_.store(position, std::memory_order_release);
+    }
+
+    // One clock for automation, advanced by whichever transport is moving.
+    if (playing || sequencer_.playing()) {
+        transportSeconds_ += static_cast<double>(frames) / sampleRate_;
     }
 }
 

@@ -195,6 +195,33 @@ export interface LoopRegion {
   endSec: number
 }
 
+/** One point of an automation clip; position is 0..1 inside the clip. */
+export interface AutomationPoint {
+  position: number
+  value: number
+  curve: 'step' | 'linear' | 'smooth'
+}
+
+/**
+ * An automation clip on the arrangement.
+ *
+ * `target` is a stable string, not an object reference, so a clip survives
+ * reordering and reloading:
+ *   instrument:<channel>:<param>
+ *   effect:<track>:<slot>:<param>
+ *   mixer:<track>:volume|pan
+ *   insert-bypass:<track>:<slot>
+ */
+export interface AutomationClip {
+  id: string
+  target: string
+  startSec: number
+  lengthSec: number
+  loop: boolean
+  enabled: boolean
+  points: AutomationPoint[]
+}
+
 export interface TimelineProject {
   /** Schema version; migrated on load by audio/projectSchema.ts. */
   version: number
@@ -208,8 +235,8 @@ export interface TimelineProject {
   rack?: ChannelRack
   /** Arrangement markers, added by the v2 schema. */
   markers?: unknown[]
-  /** Automation lanes, added by the v2 schema. */
-  automation?: unknown[]
+  /** Automation clips, added by the v2 schema. */
+  automation?: AutomationClip[]
 }
 
 export const DEFAULT_BPM = 100

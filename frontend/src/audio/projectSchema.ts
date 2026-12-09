@@ -17,7 +17,7 @@
 import { defaultRack } from './channelRack'
 import { defaultMasterSettings, withChannelDefaults } from './mixerEngine'
 import type { ChannelSettings, MasterSettings } from './mixerEngine'
-import type { Clip, LoopRegion, TimelineLane, TimelineProject } from './timelineTypes'
+import type { Clip, LoopRegion, TimelineLane, TimelineProject, AutomationClip, AutomationPoint } from './timelineTypes'
 
 /** Bumped whenever the shape changes. v2 added the normalized rack, tempo,
  *  loop, markers and automation collections. */
@@ -55,6 +55,43 @@ function normalizeClip(raw: unknown, index: number): Clip | null {
     muted: clip.muted === true,
     fadeIn: clip.fadeIn == null ? undefined : Math.max(0, asNumber(clip.fadeIn, 0)),
     fadeOut: clip.fadeOut == null ? undefined : Math.max(0, asNumber(clip.fadeOut, 0)),
+  }
+}
+
+const CURVES = new Set(['step', 'linear', 'smooth'])
+
+/**
+ * Normalizes an automation clip without judging its target: an unknown target
+ * is kept (and the native render reports it) rather than dropped, because
+ * losing a user's automation silently is worse than a clip that does nothing
+ * until the plugin or parameter comes back.
+ */
+function normalizeAutomation(raw: unknown, index: number): AutomationClip | null {
+  const clip = asRecord(raw)
+  const target = typeof clip.target === 'string' ? clip.target.trim() : ''
+  if (!target) return null
+  const points: AutomationPoint[] = Array.isArray(clip.points)
+    ? clip.points
+        .map((entry) => {
+          const point = asRecord(entry)
+          const curve = String(point.curve)
+          return {
+            position: Math.max(0, Math.min(1, asNumber(point.position, 0))),
+            value: asNumber(point.value, 0),
+            curve: (CURVES.has(curve) ? curve : 'linear') as AutomationPoint['curve'],
+          }
+        })
+        .sort((a, b) => a.position - b.position)
+    : []
+  return {
+    ...(clip as Partial<AutomationClip>),
+    id: typeof clip.id === 'string' && clip.id ? clip.id : `auto-${index}`,
+    target,
+    startSec: Math.max(0, asNumber(clip.startSec, 0)),
+    lengthSec: Math.max(0.05, asNumber(clip.lengthSec, 1)),
+    loop: clip.loop !== false,
+    enabled: clip.enabled !== false,
+    points,
   }
 }
 
@@ -101,11 +138,15 @@ export function migrateProject(raw: unknown): TimelineProject {
       ...asRecord(source.loop),
     } as LoopRegion,
     rack: source.rack ? (source.rack as TimelineProject['rack']) : defaultRack(),
+    automation: Array.isArray(source.automation)
+      ? source.automation
+          .map(normalizeAutomation)
+          .filter((clip): clip is AutomationClip => clip !== null)
+      : [],
   }
 
   if (version < PROJECT_VERSION) {
     project.markers = Array.isArray(source.markers) ? (source.markers as never[]) : []
-    project.automation = Array.isArray(source.automation) ? (source.automation as never[]) : []
   }
 
   return project

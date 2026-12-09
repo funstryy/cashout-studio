@@ -11,6 +11,7 @@
 #include "sequencer.h"
 #include "instrument.h"
 #include "effects.h"
+#include "automation.h"
 
 using namespace cashout;
 
@@ -499,6 +500,92 @@ int main() {
         CHECK(std::fabs(parsed.cutoff - 1234.5f) < 0.01f);
         CHECK(parsed.filterType == 2);
         CHECK(!parseInstrumentState("", parsed));
+    }
+
+    // ── 19. automation interpolation is exact and bounded ──────────────
+    {
+        AutomationLane lane;
+        lane.lengthSeconds = 10.0;
+        lane.points[0] = {0.0, 0.0f, AutomationCurve::Linear};
+        lane.points[1] = {1.0, 1.0f, AutomationCurve::Linear};
+        lane.pointCount = 2;
+
+        float value = 0.0f;
+        CHECK(evaluateAutomation(lane, 5.0, value) && std::fabs(value - 0.5f) < 0.01f);
+
+        lane.points[0].curve = AutomationCurve::Step;
+        CHECK(evaluateAutomation(lane, 5.0, value) && std::fabs(value - 0.0f) < 0.01f);
+
+        lane.points[0].curve = AutomationCurve::Smooth;
+        CHECK(evaluateAutomation(lane, 5.0, value) && std::fabs(value - 0.5f) < 0.01f);
+        // smoothstep(0.25) = 0.15625, not 0.25
+        CHECK(evaluateAutomation(lane, 2.5, value) && std::fabs(value - 0.15625f) < 0.01f);
+
+        lane.loop = false;
+        CHECK(!evaluateAutomation(lane, 11.0, value)); // past a non-looping clip
+        lane.loop = true;
+        CHECK(evaluateAutomation(lane, 12.5, value));  // wrapped to 2.5 s
+        lane.enabled = false;
+        CHECK(!evaluateAutomation(lane, 5.0, value));
+    }
+
+    // ── 20. automation changes the rendered audio ──────────────────────
+    {
+        auto renderAutomated = [](bool automate) {
+            auto mixerOwner = std::make_unique<Mixer>();
+            Mixer& mixer = *mixerOwner;
+            mixer.prepare(kRate, kBlock);
+            post(mixer, synthCommand(0, 0, 2, 8000.0f, 0.05f));
+            Command config;
+            config.type = CommandType::PatternConfig;
+            config.track = 16;
+            config.slot = 1;
+            post(mixer, config);
+            post(mixer, noteCommand(0, 0.0, 84, 1.0f, 16.0)); // held for the whole render
+            if (automate) {
+                Command lane;
+                lane.type = CommandType::AutoLane;
+                lane.automationId = 1;
+                lane.automationKind = static_cast<int>(AutomationTargetKind::Instrument);
+                lane.track = 0;
+                lane.paramIndex = ParamCutoff;
+                lane.automationStart = 0.0;
+                lane.automationLength = 1.5;
+                lane.flagA = false; // no loop
+                lane.flagB = true;
+                post(mixer, lane);
+
+                Command from;
+                from.type = CommandType::AutoPoint;
+                from.automationId = 1;
+                from.automationPosition = 0.0;
+                from.automationValue = 100.0f;
+                from.automationCurve = static_cast<int>(AutomationCurve::Linear);
+                post(mixer, from);
+
+                Command to;
+                to.type = CommandType::AutoPoint;
+                to.automationId = 1;
+                to.automationPosition = 1.0;
+                to.automationValue = 3000.0f;
+                to.automationCurve = static_cast<int>(AutomationCurve::Linear);
+                post(mixer, to);
+            }
+            Command transport;
+            transport.type = CommandType::RackTransport;
+            transport.flagA = true;
+            post(mixer, transport);
+            return render(mixer, 300); // ~1.6 s
+        };
+
+        const auto automated = renderAutomated(true);
+        const auto fixed = renderAutomated(false);
+        const double automatedEarly = rms(automated, 0.15, 0.35);
+        const double automatedLate = rms(automated, 1.2, 1.5);
+        const double fixedEarly = rms(fixed, 0.15, 0.35);
+        const double fixedLate = rms(fixed, 1.2, 1.5);
+        CHECK(automatedLate > automatedEarly * 1.3);  // the filter opened
+        CHECK(fixedLate < fixedEarly * 1.3);           // and does not without automation
     }
 
     std::printf(failures == 0 ? "\nall engine tests passed\n" : "\n%d engine test(s) failed\n", failures);

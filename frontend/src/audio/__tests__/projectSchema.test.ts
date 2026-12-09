@@ -95,4 +95,32 @@ describe('migrateProject', () => {
     expect(reopened.lanes[0].liveInserts).toEqual(stored.lanes[0].liveInserts)
     expect(reopened.rack!.channels[0].instrument).toEqual(stored.rack.channels[0].instrument)
   })
+
+  it('normalizes automation clips and keeps unknown targets', () => {
+    const project = migrateProject({
+      version: 1,
+      lanes: [],
+      automation: [
+        {
+          id: 'a1',
+          target: 'instrument:0:cutoff',
+          startSec: -2,
+          lengthSec: 0,
+          points: [
+            { position: 2, value: 1, curve: 'weird' },
+            { position: 0.5, value: 0.2, curve: 'step' },
+          ],
+        },
+        { target: 'future:thing', points: [] },
+        { points: [] }, // no target: dropped
+      ],
+    })
+    expect(project.automation).toHaveLength(2)
+    const first = project.automation![0]
+    expect(first.startSec).toBe(0)
+    expect(first.lengthSec).toBe(0.05)
+    expect(first.points.map((p) => p.position)).toEqual([0.5, 1])
+    expect(first.points[1].curve).toBe('linear')
+    expect(project.automation![1].target).toBe('future:thing')
+  })
 })
