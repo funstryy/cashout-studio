@@ -632,47 +632,19 @@ defineExpose({ stop, openRoll })
               :title="t('rack.pitch')"
               @change="changed()"
             />
-            <button
-              type="button"
-              class="shrink-0 rounded px-1 text-[10px] transition-colors"
-              :class="rollChannelId === channel.id
-                ? 'bg-accent1/20 text-accent1'
-                : isNoteChannel(channel)
-                  ? 'text-accent2 hover:text-text'
-                  : 'text-text-dim hover:text-text'"
+            <DawButton
+              class="h-4 px-1"
+              :active="rollChannelId === channel.id"
               :title="t('pianoRoll.open')"
               @click="toggleRoll(channel)"
-            >
-              ▦
-            </button>
-            <button
-              type="button"
-              class="shrink-0 px-1 text-[10px] text-text-dim hover:text-text"
-              :title="t('plugins.insert')"
-              @click="emit('openPlugins', channel.id)"
-            >
-              fx
-            </button>
+            >▦</DawButton>
+            <DawButton class="h-4 px-1" :title="t('plugins.insert')" @click="emit('openPlugins', channel.id)">fx</DawButton>
             <div class="flex shrink-0 flex-col leading-none">
               <button type="button" class="px-0.5 text-[8px] text-text-faint hover:text-text" :title="t('rack.moveUp')" @click="moveChannel(channel, -1)">▲</button>
               <button type="button" class="px-0.5 text-[8px] text-text-faint hover:text-text" :title="t('rack.moveDown')" @click="moveChannel(channel, 1)">▼</button>
             </div>
-            <button
-              type="button"
-              class="shrink-0 px-1 text-[10px] text-text-dim hover:text-text"
-              :title="t('rack.clear')"
-              @click="clearChannel(channel)"
-            >
-              ⌫
-            </button>
-            <button
-              type="button"
-              class="shrink-0 px-1 text-[10px] text-status-failed/70 hover:text-status-failed"
-              :title="t('rack.removeChannel')"
-              @click="removeChannel(channel)"
-            >
-              ✕
-            </button>
+            <DawButton class="h-4 px-1" :title="t('rack.clear')" @click="clearChannel(channel)">⌫</DawButton>
+            <DawButton variant="danger" class="h-4 px-1" :title="t('rack.removeChannel')" @click="removeChannel(channel)">✕</DawButton>
           </div>
 
           <div class="flex gap-0.5">
