@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { claimPlayback, fetchAndComputePeaks, peaksCache, releasePlaybackIfCurrent } from '../../composables/audioPlayback'
 import PlayIcon from './icons/PlayIcon.vue'
 import PauseIcon from './icons/PauseIcon.vue'
+import DawButton from './daw/DawButton.vue'
 
 const { t } = useI18n()
 
@@ -182,17 +183,17 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex items-center" :class="compact ? 'gap-2' : 'gap-3'">
-    <button
-      type="button"
-      class="flex shrink-0 items-center justify-center rounded-full accent-gradient text-white"
+    <DawButton
+      variant="primary"
+      class="shrink-0 rounded-full px-0"
       :class="compact ? 'h-7 w-7' : 'h-9 w-9'"
       :aria-label="playing ? t('waveformPlayer.pause') : t('waveformPlayer.play')"
       @click="togglePlay"
     >
       <PlayIcon v-if="!playing" :width="compact ? 11 : 14" :height="compact ? 11 : 14" />
       <PauseIcon v-else :width="compact ? 11 : 14" :height="compact ? 11 : 14" />
-    </button>
-    <canvas ref="canvasEl" class="min-w-0 flex-1 cursor-pointer rounded bg-panel-2" :class="compact ? 'h-7' : 'h-10'" @click="onSeekClick"></canvas>
+    </DawButton>
+    <canvas ref="canvasEl" class="well min-w-0 flex-1 cursor-pointer" :class="compact ? 'h-7' : 'h-10'" @click="onSeekClick"></canvas>
     <span class="w-10 shrink-0 text-right text-xs tabular-nums text-text-dim">{{ timeLabel }}</span>
     <audio ref="audioEl" :src="src" preload="none" class="hidden" @timeupdate="onTimeUpdate" @ended="onEnded" @loadedmetadata="onLoaded"></audio>
   </div>
