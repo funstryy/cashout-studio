@@ -13,6 +13,10 @@ import { FILTER_NAMES, WAVEFORM_NAMES, applyInstrumentPreset, channelInstrument,
 import type { NativeInstrumentState, RackChannel } from '../../audio/timelineTypes'
 import * as presetsApi from '../../api/presets'
 import type { Preset } from '../../api/presets'
+import DawButton from '../shared/daw/DawButton.vue'
+import DawField from '../shared/daw/DawField.vue'
+import DawNotice from '../shared/daw/DawNotice.vue'
+import DawSelect from '../shared/daw/DawSelect.vue'
 
 const props = defineProps<{ channel: RackChannel }>()
 const emit = defineEmits<{ change: [] }>()
@@ -103,80 +107,76 @@ const FIELDS = computed(() => {
     { key: 'pitchSemitones' as const, label: t('instrument.pitch'), min: -48, max: 48, step: 1 },
   ]
 })
+
+const kindOptions = computed(() => [
+  { value: 'sampler', label: t('instrument.sampler') },
+  { value: 'synth', label: t('instrument.synth') },
+])
+const waveformOptions = computed(() => WAVEFORM_NAMES.map((name, index) => ({ value: String(index), label: name })))
+const filterOptions = computed(() => FILTER_NAMES.map((name, index) => ({ value: String(index), label: name })))
+const presetOptions = computed(() => presets.value.map((preset) => ({ value: preset.id, label: preset.name })))
 </script>
 
 <template>
-  <section class="space-y-1.5 rounded border border-border bg-panel-2/40 p-2">
-    <div class="flex flex-wrap items-center gap-1 text-[10px] text-text-dim">
+  <section class="card">
+    <div class="rack-strip flex flex-wrap items-center gap-1 px-2 py-1 text-[10px] text-text-dim">
       <span class="engraved text-[9px] uppercase tracking-wider text-text-faint">{{ t('instrument.title') }}</span>
-      <select
-        :value="state.kind"
-        class="rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
-        @change="setKind(($event.target as HTMLSelectElement).value)"
-      >
-        <option value="sampler">{{ t('instrument.sampler') }}</option>
-        <option value="synth">{{ t('instrument.synth') }}</option>
-      </select>
+      <DawSelect :model-value="state.kind" :options="kindOptions" @update:model-value="setKind" />
 
       <template v-if="state.kind === 'synth'">
-        <select
-          :value="state.waveform"
-          class="rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
-          @change="setField('waveform', ($event.target as HTMLSelectElement).value)"
-        >
-          <option v-for="(name, index) in WAVEFORM_NAMES" :key="name" :value="index">{{ name }}</option>
-        </select>
-        <select
-          :value="state.filterType"
-          class="rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
-          @change="setField('filterType', ($event.target as HTMLSelectElement).value)"
-        >
-          <option v-for="(name, index) in FILTER_NAMES" :key="name" :value="index">{{ name }}</option>
-        </select>
+        <DawSelect
+          :model-value="String(state.waveform)"
+          :options="waveformOptions"
+          @update:model-value="setField('waveform', $event)"
+        />
+        <DawSelect
+          :model-value="String(state.filterType)"
+          :options="filterOptions"
+          @update:model-value="setField('filterType', $event)"
+        />
         <label class="flex items-center gap-1">
           {{ t('instrument.octave') }}
           <input
             :value="state.octave"
             type="number" min="-4" max="4" step="1"
-            class="w-10 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
+            class="well w-10 px-1 py-0.5 text-[10px] text-text"
             @change="setField('octave', ($event.target as HTMLInputElement).value)"
           />
         </label>
       </template>
     </div>
 
-    <div class="grid grid-cols-2 gap-x-2 gap-y-1 sm:grid-cols-4">
-      <label v-for="field in FIELDS" :key="field.key" class="text-[9px] text-text-dim">
-        <span class="flex justify-between">
-          <span>{{ field.label }}</span>
-          <span class="tabular-nums text-text-faint">{{ Number(state[field.key] ?? 0).toFixed(2) }}</span>
-        </span>
-        <input
-          :value="state[field.key]"
-          type="range" :min="field.min" :max="field.max" :step="field.step"
-          class="w-full"
-          @input="setField(field.key, ($event.target as HTMLInputElement).value)"
-        />
-      </label>
-    </div>
+    <div class="space-y-1.5 p-2">
+      <div class="grid grid-cols-2 gap-x-2 gap-y-1 sm:grid-cols-4">
+        <DawField v-for="field in FIELDS" :key="field.key" :label="field.label">
+          <template #value>
+            <span class="readout-dim">{{ Number(state[field.key] ?? 0).toFixed(2) }}</span>
+          </template>
+          <input
+            :value="state[field.key]"
+            type="range" :min="field.min" :max="field.max" :step="field.step"
+            class="w-full"
+            @input="setField(field.key, ($event.target as HTMLInputElement).value)"
+          />
+        </DawField>
+      </div>
 
-    <div class="flex flex-wrap items-center gap-1 border-t border-border pt-1.5 text-[10px]">
-      <input
-        v-model="presetName"
-        type="text"
-        :placeholder="t('instrument.presetName')"
-        class="min-w-24 flex-1 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
-      />
-      <button type="button" class="key h-5 px-1.5 text-[10px]" :disabled="!presetName.trim()" @click="savePreset">
-        {{ t('instrument.savePreset') }}
-      </button>
-      <select v-model="selectedPreset" class="max-w-32 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text">
-        <option v-for="preset in presets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
-      </select>
-      <button type="button" class="key h-5 px-1.5 text-[10px]" :disabled="!selectedPreset" @click="loadPreset">{{ t('instrument.loadPreset') }}</button>
-      <button type="button" class="key h-5 px-1.5 text-[10px]" :disabled="!selectedPreset" @click="renamePreset">{{ t('instrument.renamePreset') }}</button>
-      <button type="button" class="key h-5 px-1.5 text-[10px] text-status-failed" :disabled="!selectedPreset" @click="deletePreset">{{ t('instrument.deletePreset') }}</button>
+      <div class="flex flex-wrap items-center gap-1 border-t border-border pt-1.5 text-[10px]">
+        <input
+          v-model="presetName"
+          type="text"
+          :placeholder="t('instrument.presetName')"
+          class="well min-w-24 flex-1 px-1 py-0.5 text-[10px] text-text"
+        />
+        <DawButton class="h-5 px-1.5 text-[10px]" :disabled="!presetName.trim()" @click="savePreset">
+          {{ t('instrument.savePreset') }}
+        </DawButton>
+        <DawSelect v-model="selectedPreset" class="max-w-32" :options="presetOptions" />
+        <DawButton class="h-5 px-1.5 text-[10px]" :disabled="!selectedPreset" @click="loadPreset">{{ t('instrument.loadPreset') }}</DawButton>
+        <DawButton class="h-5 px-1.5 text-[10px]" :disabled="!selectedPreset" @click="renamePreset">{{ t('instrument.renamePreset') }}</DawButton>
+        <DawButton variant="danger" class="h-5 px-1.5 text-[10px]" :disabled="!selectedPreset" @click="deletePreset">{{ t('instrument.deletePreset') }}</DawButton>
+      </div>
+      <DawNotice v-if="error" tone="error">{{ error }}</DawNotice>
     </div>
-    <p v-if="error" class="text-[10px] text-status-failed">{{ error }}</p>
   </section>
 </template>
