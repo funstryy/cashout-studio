@@ -64,6 +64,8 @@ enum class CommandType : std::uint8_t {
     RackParam,       // track = channel, paramIndex, value
     InsertParameter, // track (-1 master), slot, paramIndex, value
     InsertBypass,    // track (-1 master), slot, flagA
+    SetRoute,        // track = source, slot = destination (-1 master), gain, flagA enabled
+    SetSend,         // track = source, slot = destination, gain, flagA enabled
     AutoLane,        // automationId, automationKind, track, slot, paramIndex, automationStart, automationLength, flagA loop, flagB enabled
     AutoPoint,       // automationId, automationPosition (0..1), automationValue, automationCurve
     AutoClear,       // every automation lane
@@ -112,6 +114,15 @@ struct TrackState {
     bool mute{false};
     bool solo{false};
     bool armed{false};
+    // Routing. A destination must be a later track (or master), which makes
+    // the processing order acyclic by construction: tracks render in index
+    // order, so a bus always receives its sources before it is processed.
+    int routeTrack{-1};      // -1 = master
+    float routeGain{1.0f};
+    bool routeEnabled{false};
+    int sendTrack{-1};       // aux send, -1 = none
+    float sendGain{0.0f};
+    bool sendEnabled{false};
     InsertProcessor* inserts[kMaxInsertsPerTrack]{};
     // Smoothed, because a gain jump inside a block is a click. One-pole
     // toward the target over a few milliseconds is inaudible and costs a

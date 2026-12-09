@@ -179,6 +179,26 @@ void Mixer::drainCommands() {
                 if (command.flagA && !was) transportSeconds_.store(0.0, std::memory_order_relaxed);
                 break;
             }
+            case CommandType::SetRoute: {
+                if (command.track < 0 || command.track >= kMaxTracks) break;
+                auto& track = tracks_[command.track];
+                track.routeTrack = command.slot;
+                track.routeGain = command.gain;
+                // Forward-only is what keeps the graph acyclic without a
+                // sort: tracks are processed in index order, so a bus must
+                // come after its sources. An invalid route is refused here,
+                // not silently played one block late.
+                track.routeEnabled = command.flagA && command.slot > command.track && command.slot < kMaxTracks;
+                break;
+            }
+            case CommandType::SetSend: {
+                if (command.track < 0 || command.track >= kMaxTracks) break;
+                auto& track = tracks_[command.track];
+                track.sendTrack = command.slot;
+                track.sendGain = (std::max)(0.0f, command.gain);
+                track.sendEnabled = command.flagA && command.slot > command.track && command.slot < kMaxTracks;
+                break;
+            }
             case CommandType::RackParam: {
                 sequencer_.setChannelParameter(command.track, command.paramIndex,
                                                static_cast<float>(command.value));
@@ -339,6 +359,17 @@ void Mixer::render(float* out, std::uint32_t frames, int channels) {
         }
     }
     const bool* rackTracks = sequencer_.usedTracks();
+    // A bus or aux destination must be cleared even when it has no clip of
+    // its own: it receives its sources' output later in this same block.
+    for (int t = 0; t < kMaxTracks; ++t) {
+        const auto& track = tracks_[t];
+        if (track.routeEnabled && track.routeTrack >= 0 && track.routeTrack < kMaxTracks) {
+            trackTouched[track.routeTrack] = true;
+        }
+        if (track.sendEnabled && track.sendTrack >= 0 && track.sendTrack < kMaxTracks) {
+            trackTouched[track.sendTrack] = true;
+        }
+    }
     for (int t = 0; t < kMaxTracks; ++t) {
         // A track needs its scratch cleared if anything can write to it or
         // read from it this block: a clip, an insert in ANY slot, or an
@@ -400,12 +431,40 @@ void Mixer::render(float* out, std::uint32_t frames, int channels) {
         gl *= track.currentGain;
         gr *= track.currentGain;
 
+        // Where the post-fader signal goes. A route replaces the master
+        // output; a send duplicates it. Destinations are always later tracks,
+        // so they are processed (with their own inserts) after this loop
+        // reaches them - no extra block of latency and no feedback.
+        float* routeL = nullptr;
+        float* routeR = nullptr;
+        const float routeGain = track.routeGain;
+        if (track.routeEnabled && track.routeTrack >= 0 && track.routeTrack < kMaxTracks) {
+            routeL = scratchPointers_[static_cast<std::size_t>(track.routeTrack) * 2];
+            routeR = scratchPointers_[static_cast<std::size_t>(track.routeTrack) * 2 + 1];
+        }
+        float* sendL = nullptr;
+        float* sendR = nullptr;
+        const float sendGain = track.sendGain;
+        if (track.sendEnabled && sendGain > 0.0f && track.sendTrack >= 0 && track.sendTrack < kMaxTracks) {
+            sendL = scratchPointers_[static_cast<std::size_t>(track.sendTrack) * 2];
+            sendR = scratchPointers_[static_cast<std::size_t>(track.sendTrack) * 2 + 1];
+        }
+
         float peakL = 0.0f, peakR = 0.0f;
         for (std::uint32_t i = 0; i < frames; ++i) {
             const float l = channelsPtr[0][i] * gl;
             const float r = channelsPtr[1][i] * gr;
-            masterL_[i] += l;
-            masterR_[i] += r;
+            if (routeL != nullptr) {
+                routeL[i] += l * routeGain;
+                routeR[i] += r * routeGain;
+            } else {
+                masterL_[i] += l;
+                masterR_[i] += r;
+            }
+            if (sendL != nullptr) {
+                sendL[i] += l * sendGain;
+                sendR[i] += r * sendGain;
+            }
             peakL = (std::max)(peakL, std::fabs(l));
             peakR = (std::max)(peakR, std::fabs(r));
         }

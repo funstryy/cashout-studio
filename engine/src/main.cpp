@@ -850,6 +850,21 @@ std::string Engine::handle(const std::string& line) {
         return reply(true);
     }
 
+    if (cmd == "route" || cmd == "send") {
+        // The destination must be a later track: the mixer renders in index
+        // order, so that is what makes routing acyclic without a graph sort.
+        Command c;
+        c.type = cmd == "route" ? CommandType::SetRoute : CommandType::SetSend;
+        c.track = static_cast<int>(integer("source", 0));
+        c.slot = static_cast<int>(integer("destination", -1));
+        c.gain = static_cast<float>(number("gain", 1.0));
+        c.flagA = flag("enabled", true);
+        if (c.flagA && (c.slot <= c.track || c.slot >= kMaxTracks)) {
+            return reply(false, "destination must be a later track (routing is acyclic)");
+        }
+        return reply(mixer_.post(c));
+    }
+
     if (cmd == "meters") {
         json::Writer w;
         w.openObject().field("ok", true).openArray("tracks");

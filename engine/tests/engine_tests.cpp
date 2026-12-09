@@ -661,6 +661,92 @@ int main() {
         CHECK(modDifference > 1.0);
     }
 
+    // ── 24. mixer routing and sends ─────────────────────────────────────
+    {
+        auto renderRouted = [](bool route, bool muteBus) {
+            auto mixerOwner = std::make_unique<Mixer>();
+            Mixer& mixer = *mixerOwner;
+            mixer.prepare(kRate, kBlock);
+            auto sample = tone(0.3, 440.0);
+            Command add;
+            add.type = CommandType::AddClip;
+            add.clipId = 1;
+            add.track = 0;
+            add.buffer = sample.get();
+            add.startFrame = 0;
+            add.trimStartFrame = 0;
+            add.lengthFrames = static_cast<std::int64_t>(sample->frames());
+            add.gain = 1.0f;
+            post(mixer, add);
+            Command play;
+            play.type = CommandType::Transport;
+            play.flagA = true;
+            post(mixer, play);
+            if (route) {
+                Command r;
+                r.type = CommandType::SetRoute;
+                r.track = 0;
+                r.slot = 1;
+                r.gain = 1.0f;
+                r.flagA = true;
+                post(mixer, r);
+            }
+            if (muteBus) {
+                Command m;
+                m.type = CommandType::SetTrack;
+                m.track = 1;
+                m.gain = 1.0f;
+                m.flagA = true; // mute
+                post(mixer, m);
+            }
+            return render(mixer, 40);
+        };
+        const double direct = rms(renderRouted(false, false), 0.05, 0.2);
+        const double routed = rms(renderRouted(true, false), 0.05, 0.2);
+        const double routedMuted = rms(renderRouted(true, true), 0.05, 0.2);
+        CHECK(direct > 0.05);
+        // Through the bus the signal passes a second constant-power pan stage
+        // at centre (0.707), so it arrives at about 0.707 of the direct level -
+        // not equal, and not silent.
+        CHECK(routed > direct * 0.6);
+        CHECK(routed < direct * 0.8);
+        CHECK(routedMuted < 0.001);               // the bus really is in the path
+    }
+    {
+        // A send duplicates: master gets the source and the aux return.
+        auto renderSend = [](bool send) {
+            auto mixerOwner = std::make_unique<Mixer>();
+            Mixer& mixer = *mixerOwner;
+            mixer.prepare(kRate, kBlock);
+            auto sample = tone(0.3, 440.0);
+            Command add;
+            add.type = CommandType::AddClip;
+            add.clipId = 1;
+            add.track = 0;
+            add.buffer = sample.get();
+            add.startFrame = 0;
+            add.trimStartFrame = 0;
+            add.lengthFrames = static_cast<std::int64_t>(sample->frames());
+            add.gain = 1.0f;
+            post(mixer, add);
+            Command play;
+            play.type = CommandType::Transport;
+            play.flagA = true;
+            post(mixer, play);
+            if (send) {
+                Command s;
+                s.type = CommandType::SetSend;
+                s.track = 0;
+                s.slot = 1;
+                s.gain = 1.0f;
+                s.flagA = true;
+                post(mixer, s);
+            }
+            return render(mixer, 40);
+        };
+        CHECK(rms(renderSend(true), 0.05, 0.2) > rms(renderSend(false), 0.05, 0.2) * 1.3);
+    }
+
     std::printf(failures == 0 ? "\nall engine tests passed\n" : "\n%d engine test(s) failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
