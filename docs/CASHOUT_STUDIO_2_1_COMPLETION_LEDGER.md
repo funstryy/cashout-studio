@@ -95,7 +95,20 @@ This session's commits:
   `3d1c94a`, legacy app header `980bfef`.
 
 Next open work: project settings (area 17), deep interaction QA on a populated
-project, installer rebuild, and the owner/hardware/payload-blocked items.
+project, and the owner/hardware/payload-blocked items.
+
+## Final regression sweep (2026-12-09)
+
+- Native engine: `engine_tests` - all tests pass.
+- Frontend: 63/63 Vitest (53 logic + 10 new jsdom component tests), `vue-tsc`
+  clean, production `vite build` ok.
+- Backend: 17 unittest OK.
+- Edition checks: pass.
+- AI isolation: 62 protected files unchanged.
+- Locale parity: 1371 strings.
+- VST3: Cashout Mini Test Gain 23.3%; Bertom VocalCompressor Compress 56.2%;
+  Gatelab 2 Dry Wet 2.2-5.4%.
+- Core installer: 33.0 MB installer / 41.1 MB payload, native engine included.
 
 Unchanged open items: protected AI/multiplayer views (need the owner's
 authorization), hardware MIDI/WASAPI verification (need devices),
