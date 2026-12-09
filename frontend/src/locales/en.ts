@@ -1562,6 +1562,8 @@ export default {
     introHint: 'The Cashout intro is skipped on the next launch when this is on. It can be turned back on here at any time.',
     introOn: 'Play the intro',
     introOff: 'Skip the intro',
+    edition: 'Installed edition',
+    editionHint: 'Which Cashout Studio edition this copy is.',
     close: 'Close',
   },
   instrument: {

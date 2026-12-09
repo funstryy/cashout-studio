@@ -16,9 +16,11 @@ import DawToggle from './daw/DawToggle.vue'
 import DawButton from './daw/DawButton.vue'
 import { setLocale } from '../../i18n'
 import { readPreferences, writePreferences } from '../../preferences'
+import { useEditionStore } from '../../stores/edition'
 
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
+const edition = useEditionStore()
 
 const initial = readPreferences()
 const locale = ref(initial.locale)
@@ -52,6 +54,10 @@ function onIntro(value: boolean): void {
         :label="introDisabled ? t('preferences.introOff') : t('preferences.introOn')"
         @update:model-value="onIntro"
       />
+    </DawField>
+
+    <DawField :label="t('preferences.edition')" :hint="t('preferences.editionHint')">
+      <p class="text-[11px] text-text-dim">{{ edition.label }}</p>
     </DawField>
 
     <template #footer>
