@@ -30,6 +30,9 @@ import {
 import { channelMode, channelNotes } from '../../audio/timelineTypes'
 import { useNativeMidi } from '../../composables/useNativeMidi'
 import { quantizeNotes, secondsToSteps } from '../../audio/midiQuantize'
+import DawButton from '../shared/daw/DawButton.vue'
+import DawSelect from '../shared/daw/DawSelect.vue'
+import DawToggle from '../shared/daw/DawToggle.vue'
 import PianoRoll from './PianoRoll.vue'
 import InstrumentPanel from './InstrumentPanel.vue'
 import type { RackHandle } from '../../audio/channelRack'
@@ -151,9 +154,13 @@ async function ensureMidi(): Promise<boolean> {
   return Boolean(midiStatus.value?.open)
 }
 
-function onMidiDevice(event: Event): void {
-  midiSelected.value = Number((event.target as HTMLSelectElement).value)
+function onMidiDevice(value: string): void {
+  midiSelected.value = Number(value)
 }
+
+const midiOptions = computed(() =>
+  midiDevices.value.map((device) => ({ value: String(device.index), label: device.name })),
+)
 
 async function toggleMidiRecord(): Promise<void> {
   if (midiRecording.value) {
@@ -459,33 +466,28 @@ defineExpose({ stop, openRoll })
           class="led h-[5px] w-[5px]"
           :class="midiStatus?.open ? 'bg-status-done text-status-done' : 'bg-panel-3 text-transparent'"
         ></span>
-        <select
+        <DawSelect
           v-if="midiDevices.length"
-          :value="midiSelected"
-          class="max-w-32 rounded bg-panel px-1 py-0.5 text-[10px] text-text"
-          :title="t('rack.midiDevice')"
-          @change="onMidiDevice"
-        >
-          <option v-for="device in midiDevices" :key="device.index" :value="device.index">{{ device.name }}</option>
-        </select>
-        <button v-else type="button" class="key px-1 text-[10px]" @click="refreshMidiDevices">MIDI</button>
-        <button type="button" class="key px-1 text-[10px]" :title="t('rack.midiDevice')" @click="openMidiDevice">⏻</button>
-        <button
-          type="button"
-          class="key px-1 text-[10px]"
-          :class="midiMonitor ? 'key-on' : ''"
+          class="max-w-32"
+          :model-value="String(midiSelected)"
+          :options="midiOptions"
+          @update:model-value="onMidiDevice"
+        />
+        <DawButton v-else @click="refreshMidiDevices">MIDI</DawButton>
+        <DawButton :title="t('rack.midiDevice')" @click="openMidiDevice">⏻</DawButton>
+        <DawToggle
+          :model-value="midiMonitor"
+          label="MON"
           :title="t('rack.midiMonitor')"
-          @click="setMidiMonitor(!midiMonitor)"
-        >MON</button>
-        <button
-          type="button"
-          class="key px-1 text-[10px]"
-          :class="midiRecording ? 'key-on' : ''"
-          style="--key-accent: var(--color-status-failed)"
+          @update:model-value="setMidiMonitor"
+        />
+        <DawButton
+          :active="midiRecording"
+          accent="var(--color-status-failed)"
           :title="t('rack.midiRecord')"
           @click="toggleMidiRecord"
-        >REC</button>
-        <button type="button" class="key px-1 text-[10px]" :title="t('rack.midiPanic')" @click="onMidiPanic">■</button>
+        >REC</DawButton>
+        <DawButton :title="t('rack.midiPanic')" @click="onMidiPanic">■</DawButton>
       </div>
       <span v-else class="text-[9px] text-text-faint">{{ t('rack.midiUnsupported') }}</span>
 
