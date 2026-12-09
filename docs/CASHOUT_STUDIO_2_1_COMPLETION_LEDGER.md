@@ -1,0 +1,52 @@
+# Cashout Studio 2.1 - completion ledger
+
+Branch `feature/cashout-studio-2.1`. Statuses: NOT STARTED, IN PROGRESS,
+IMPLEMENTED, AUTOMATED TESTED, APPLICATION VERIFIED, EXTERNALLY VERIFIED,
+COMPLETE.
+
+| Requirement | Status | Files | Tests / evidence | Commit |
+|---|---|---|---|---|
+| Native pattern sequencer | AUTOMATED TESTED | `engine/src/sequencer.*` | engine tests (trigger, swing, loop, release) | f80ef2e |
+| Sampler instrument | AUTOMATED TESTED | `engine/src/instrument.*` | engine tests | 7ee5134 |
+| Polyphonic synthesizer | AUTOMATED TESTED | `engine/src/instrument.*` | waveform difference, ADSR, polyphony | 7ee5134 |
+| Native effects (9) | AUTOMATED TESTED | `engine/src/effects.*` | filter, EQ, compressor, limiter, reverb, delay, order, bypass | 7ee5134 |
+| Mixer inserts / parameters / bypass | AUTOMATED TESTED | `engine/src/mixer.*` | engine tests | 7ee5134 |
+| Mixer routing / sends / sidechain | NOT STARTED | - | - | - |
+| Automation engine | AUTOMATED TESTED | `engine/src/automation.h`, `mixer.*` | interpolation, bounds, loop, rendered-audio filter sweep | 7bcc307 |
+| Automation editor UI | IMPLEMENTED | `frontend/src/components/editor/AutomationEditor.vue`, `audio/automationModel.ts` | Vitest 8; `vue-tsc`; not run in the desktop app this session | 14d83aa |
+| Native MIDI input (WinMM) | IMPLEMENTED, hardware not verified | `engine/src/midi_input.*`, `main.cpp` | parse/queue/overflow/live routing/bend/mod/panic (engine tests); deterministic TCP test recorded a note (key 64, 0.501 s, 110/127) | 87440f0 |
+| MIDI recording into patterns | IMPLEMENTED | engine `midiTake` + rack UI | engine take verified; UI compiles | 87440f0 |
+| Pitch bend / mod wheel DSP | AUTOMATED TESTED | `instrument.*`, `sequencer.*` | engine tests | 87440f0 |
+| VST3 parameter automation | NOT STARTED | `engine/src/vst_insert.*` | blocked: SDK absent, no parameter map | - |
+| Instrument presets | NOT STARTED | - | - | - |
+| Audio recording / monitoring | IN PROGRESS (mic take only) | `useVoiceRecorder.ts`, engine capture | - | - |
+| Project schema / migrations | AUTOMATED TESTED | `frontend/src/audio/projectSchema.ts` | 7 Vitest | 7bcc307 |
+| Autosave / recovery | AUTOMATED TESTED | `frontend/src/audio/projectAutosave.ts` | 5 Vitest | 7bcc307 |
+| Multi-pattern rack | AUTOMATED TESTED | `channelRack.ts`, `ChannelRack.vue` | 4 Vitest | 7bcc307 |
+| FLP import (Cashout engine, reused LYNX reader) | APPLICATION VERIFIED | `engine/third_party/lynx_flp`, `backend/app/flp_project.py` | HTTP import created a project | e52fd1d |
+| LYNX technology integration (further) | NOT STARTED | - | - | - |
+| UI redesign (22 areas) | IN PROGRESS | DAW editors, automation panel | rack/mixer/playlist/roll/automation; settings/dialogs pending | 14d83aa |
+| Cashout identity / intro | COMPLETE | `IntroSplash.vue`, `public/intro/` | untouched by every commit | - |
+| AI isolation | COMPLETE | `installer/protected_ai_files.sha256` | 62 files unchanged | - |
+| Treblo / library / multiplayer | COMPLETE (preserved) | - | edition and AI checks | - |
+| Editions | AUTOMATED TESTED | `backend/app/edition.py`, `installer/` | `scripts/test_editions.py` | e52fd1d |
+| Offline operation | NOT VERIFIED | - | needs a network-disabled run | - |
+| Performance benchmarks | NOT STARTED | - | no numbers claimed | - |
+| Installer | IMPLEMENTED (Core, 2.0.0) | `installer/`, `build_installer.py` | Core built; not rebuilt after engine changes | e52fd1d |
+
+## Test totals at this ledger
+
+- Native engine assertions: 59/59.
+- Backend Python: 11/11.
+- Frontend Vitest: 41/41.
+- `vue-tsc`: clean.
+- AI isolation: 62 files unchanged.
+- Edition checks: pass.
+- Locale parity: 1,331 strings.
+
+## Known external verification remaining
+
+- Physical MIDI keyboard (no hardware attached).
+- VST3 automation (SDK and a test plugin absent).
+- Offline run with network disabled.
+- Low-end hardware performance.
