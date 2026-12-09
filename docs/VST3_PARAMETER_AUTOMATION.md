@@ -162,8 +162,17 @@ the SDK declaration order and the call is landing on the right method. That
 weakens the ABI-mismatch hypothesis: the commercial controller's own code
 returns 0 for its parameter count in this host context (and ignores
 `setParamNormalized(0)`), while the MinGW plugin's controller works through
-the same host calls. The remaining explanation is plugin-specific
-initialization/state requirements, not a Cashout vtable bug.
+the same host calls.
+
+The same result was then reproduced on three more commercial plugins -
+pureLimit (`purelimit.vst3+0xf49568` / `+0xef8bd0`), trueBalance
+(`+0xca30c8` / `+0xc655b0`) and Gatelab 2 (`+0x2b05c` / `+0x12480`): every
+MSVC-built controller reports count 0, before = after = 0, with distinct
+plugin-owned slots. Since it is universal across vendors, it points at how
+the host context or lifecycle interacts with MSVC-built controllers rather
+than at one plugin. The next diagnostic would be to report whether
+`component->getState()` succeeds (the state handshake may be silently
+failing), then query `IUnitInfo`/program data.
 
 One more discriminator, now in the load reply: the component cast to
 `IEditController`. It returns -1 for the commercial plugins, i.e. they are
