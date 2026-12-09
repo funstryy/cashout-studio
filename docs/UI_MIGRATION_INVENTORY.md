@@ -7,18 +7,18 @@ means the surface uses the shared primitives (`DawButton`, `DawDialog`,
 
 | # | Area | Status | Notes |
 |---|---|---|---|
-| 1 | Main application shell | PARTIAL | Sidebar and PageFrame migrated; App shell unchanged |
+| 1 | Main application shell | MIGRATED | window strip, tools rail, revoice dialog, plugin notices (`87a64c8`) |
 | 2 | Navigation | MIGRATED | `AppSidebar` (pre-existing design) |
 | 3 | Transport | MIGRATED | toggles, history, save, session indicator (`136ea32`, `f4985ff`) |
 | 4 | Browser / file browser | MIGRATED | header, breadcrumbs, rows, preview, pick, add folder |
 | 5 | Project library | MIGRATED | projects page join controls and rows (`8c44458`, `fd8b2ac`) |
-| 6 | Channel Rack | PARTIAL | MIDI strip migrated; channel rows still local markup |
-| 7 | Piano Roll | PARTIAL | tool cluster and header action keys migrated |
-| 8 | Playlist | PARTIAL | toolbar migrated; automation lane migrated; clip chrome local |
+| 6 | Channel Rack | MIGRATED | pattern bank, header and channel rows (`0170313`); step pads are the sequencer cell itself |
+| 7 | Piano Roll | MIGRATED | header controls, grid chrome, keyboard column (`074f7ab`) |
+| 8 | Playlist | MIGRATED | toolbar, automation lane, clip chrome, track header (`f7ccfd4`, `9451608`) |
 | 9 | Automation editor | MIGRATED | `DawButton` controls (`9d8018a`) |
-| 10 | Mixer | PARTIAL | strip M/S, insert slots, live inserts, picker migrated |
-| 11 | Instruments | PARTIAL | `InstrumentPanel` written; controls partly local |
-| 12 | Effects | PARTIAL | effect editor in the mixer migrated; designer local |
+| 10 | Mixer | MIGRATED | rack-panel strip body, inserts, sidechain, segmented meters (`2821043`) |
+| 11 | Instruments | MIGRATED | `InstrumentPanel` header, fields and preset row (`ce3f312`) |
+| 12 | Effects | PARTIAL (protected) | mixer effect editor migrated; `EffectDesigner.vue` is in the protected-AI manifest and was reverted (`1179bf1`) |
 | 13 | Plugin manager | MIGRATED | `772c186` |
 | 14 | Plugin windows | NOT MIGRATED | native plugin editors are the plugin's own UI |
 | 15 | Audio settings | MIGRATED | `0cb2ffb` |
@@ -51,7 +51,16 @@ Beyond the 22 areas, these shared components now use the design system:
 
 ## Not finished
 
-The main shell, the channel rows, the piano roll grid, playlist clip chrome,
-most mixer strip details, the effect designer and project settings still carry
-local markup. The design system exists and the migration is real, but the
-22-area redesign is not complete.
+- **Protected AI surfaces** (areas 19, 20 and the protected panels inside 12:
+  `EffectDesigner`, `CollabPanel`, `GenerativeFill`, `MasteringPanel`,
+  `CoProducerPanel`). Editing them needs the owner's explicit authorization and
+  a deliberate manifest update. An attempt to migrate `EffectDesigner` was
+  caught by `scripts/check_ai_isolation.py` and reverted in `1179bf1`.
+- **Project settings** (area 17): the project name lives in the transport; there
+  is no dedicated settings page yet.
+- **Domain-specific widgets** intentionally stay local markup because they are
+  not generic controls: sequencer step pads, clip fade/trim handles, plugin
+  editor windows (the plugin's own UI).
+
+The generic button / select / toggle migration is complete across the
+non-protected surfaces.

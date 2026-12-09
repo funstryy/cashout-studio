@@ -25,7 +25,7 @@ COMPLETE.
 | Multi-pattern rack | AUTOMATED TESTED | `channelRack.ts`, `ChannelRack.vue` | 4 Vitest | 7bcc307 |
 | FLP import (Cashout engine, reused LYNX reader) | APPLICATION VERIFIED | `engine/third_party/lynx_flp`, `backend/app/flp_project.py` | HTTP import created a project | e52fd1d |
 | LYNX technology integration (further) | NOT STARTED | - | - | - |
-| UI redesign (22 areas) | IN PROGRESS | shared primitives `components/shared/daw/*`, `PreferencesDialog.vue`, DAW editors, automation panel | 53 frontend tests; Preferences not yet driven in the desktop app | this commit |
+| UI redesign (22 areas) | IN PROGRESS (protected surfaces open) | shared primitives `components/shared/daw/*`, shell, piano roll, mixer, channel rack, playlist, instrument panel | 53 frontend tests; `vue-tsc` clean; locale parity 1371; AI isolation 62 files; commits `074f7ab`..`9451608` | 9451608 |
 | Cashout identity / intro | COMPLETE | `IntroSplash.vue`, `public/intro/` | untouched by every commit | - |
 | AI isolation | COMPLETE | `installer/protected_ai_files.sha256` | 62 files unchanged | - |
 | Treblo / library / multiplayer | COMPLETE (preserved) | - | edition and AI checks | - |
@@ -77,7 +77,12 @@ About, export, recording panel, projects page, Home panels, automation editor,
 TransportBar controls, Mixer strip and insert controls, FileBrowser controls,
 playlist toolbar and PageFrame.
 
-Latest verified commit: `f4985ff` (branch `feature/cashout-studio-2.1`).
+Latest verified commit: `9451608` (branch `feature/cashout-studio-2.1`); ledger/inventory docs updated in the commit after it.
+
+The 2.1 UI sweep this session: Piano Roll (`074f7ab`), mixer (`2821043`),
+Channel Rack (`0170313`), Playlist clip (`f7ccfd4`), workspace shell
+(`87a64c8`), Instrument panel (`ce3f312`), Playlist track header (`9451608`).
+`EffectDesigner.vue` is protected: its migration was reverted (`1179bf1`).
 
 Unchanged open items: protected AI/multiplayer views (need the owner's
 authorization), hardware MIDI/WASAPI verification (need devices),
