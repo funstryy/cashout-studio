@@ -41,6 +41,7 @@ withDefaults(
       class="rack-strip flex shrink-0 items-center gap-3 px-3 py-2"
       :style="{ borderLeft: `2px solid ${accent}` }"
     >
+      <span class="led h-[5px] w-[5px] shrink-0" :style="{ background: accent, color: accent }"></span>
       <div class="min-w-0">
         <h1
           class="engraved truncate text-[12px] font-semibold uppercase"
