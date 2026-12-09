@@ -51,7 +51,30 @@ Automation targets of kind `Effect` already carry `track`, `slot` and
 `param`. The mixer delivers them to the insert's `setParameter(index, value)`,
 which now reaches the plugin. Offline rendering uses the same mixer path.
 
-## Known remaining work
+## Real-plugin verification (2026-12-09)
+
+`scripts/test_vst3_automation.py` starts the VST3-enabled engine, loads an
+installed plugin, enumerates its parameters, sweeps them and compares rendered
+WAVs.
+
+Result with four installed plugins (pureLimit, Thorus, Gatelab 2, trueBalance):
+
+- The engine loads each plugin successfully (`{'ok': true, 'name': ...}`).
+- `IEditController::getParameterCount()` returns **0** for every one of them,
+  even after the component state is passed with `setComponentState`.
+- Therefore **no parameter could be automated or rendered**, and VST3
+  automation is **not verified**. The test correctly reports FAIL.
+
+This is a host-side problem, not a plugin-specific one. Next lines of
+investigation: whether the controller received from `PlugProvider` is the
+instance the component is connected to; calling `setComponentHandler`; and
+comparing against a plugin built with the same toolchain (the SDK samples) to
+separate a plugin issue from a MinGW/MSVC ABI issue. The existing
+`setParameter(id, value)` delivery path is implemented and compiles, but it
+must not be described as working until this test passes.
+
+The plugin editor, parameter list in the UI and ParamID persistence depend on
+enumeration working, so they remain open.
 
 - Persist parameters by `ParamID` in the project (the engine command still
   carries an index, resolved at load).

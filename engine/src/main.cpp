@@ -91,6 +91,8 @@ private:
     std::vector<std::unique_ptr<InsertProcessor>> nativeInserts_;
 #if CASHOUT_ENGINE_VST3
     std::vector<std::unique_ptr<VstInsert>> inserts_;
+    /** Which VST3 insert is in a mixer slot, so parameters can be addressed. */
+    std::map<std::pair<int, int>, VstInsert*> vstSlots_;
 #endif
 
     AudioDevice device_;
@@ -1034,6 +1036,7 @@ std::string Engine::handle(const std::string& line) {
             c.track = track;
             c.slot = slot;
             c.insert = nullptr;
+            vstSlots_.erase({track, slot});
             return reply(mixer_.post(c));
         }
 
@@ -1052,10 +1055,54 @@ std::string Engine::handle(const std::string& line) {
         // audio thread might still be inside needs a retire handshake, and
         // holding a few megabytes is the cheaper correctness.
         inserts_.push_back(std::move(insert));
+        vstSlots_[{track, slot}] = inserts_.back().get();
 
         json::Writer w;
-        w.openObject().field("ok", true).field("name", inserts_.back()->name()).closeObject();
+        w.openObject()
+            .field("ok", true)
+            .field("name", inserts_.back()->name())
+            .field("parameters", static_cast<long long>(inserts_.back()->parameterCount()))
+            .field("controllerParameters", static_cast<long long>(inserts_.back()->controllerParameterCount()))
+            .closeObject();
         return w.str();
+    }
+
+    if (cmd == "insertParams") {
+        // The plugin's real parameter list, by stable ParamID.
+        const int track = static_cast<int>(integer("track", 0));
+        const int slot = static_cast<int>(integer("slot", 0));
+        auto it = vstSlots_.find({track, slot});
+        if (it == vstSlots_.end()) return reply(false, "no VST3 insert in that slot");
+        VstInsert* vst = it->second;
+
+        json::Writer w;
+        w.openObject()
+            .field("ok", true)
+            .field("name", vst->name())
+            .field("count", static_cast<long long>(vst->parameterCount()))
+            .openArray("parameters");
+        for (int i = 0; i < vst->parameterCount(); ++i) {
+            w.openObject()
+                .field("index", static_cast<long long>(i))
+                .field("id", static_cast<long long>(vst->parameterId(i)))
+                .field("name", vst->parameterName(i))
+                .field("value", static_cast<double>(vst->parameterValue(i)))
+                .closeObject();
+        }
+        w.closeArray().closeObject();
+        return w.str();
+    }
+
+    if (cmd == "insertParamId") {
+        // Stable-ID control, used by automation and the acceptance test.
+        const int track = static_cast<int>(integer("track", 0));
+        const int slot = static_cast<int>(integer("slot", 0));
+        const auto id = static_cast<std::uint32_t>(integer("id", 0));
+        const double value = number("value", 0.0);
+        auto it = vstSlots_.find({track, slot});
+        if (it == vstSlots_.end()) return reply(false, "no VST3 insert in that slot");
+        it->second->setParameter(id, value);
+        return reply(true);
     }
 #endif
 

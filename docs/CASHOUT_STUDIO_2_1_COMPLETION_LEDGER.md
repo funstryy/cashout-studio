@@ -17,7 +17,7 @@ COMPLETE.
 | Native MIDI input (WinMM) | IMPLEMENTED, hardware not verified | `engine/src/midi_input.*`, `main.cpp` | parse/queue/overflow/live routing/bend/mod/panic (engine tests); deterministic TCP test recorded a note (key 64, 0.501 s, 110/127) | 87440f0 |
 | MIDI recording into patterns | IMPLEMENTED | engine `midiTake` + rack UI | engine take verified; UI compiles | 87440f0 |
 | Pitch bend / mod wheel DSP | AUTOMATED TESTED | `instrument.*`, `sequencer.*` | engine tests | 87440f0 |
-| VST3 parameter automation | IMPLEMENTED (SDK integrated + parameter map); plugin verification pending | `engine/src/vst_insert.*`, `docs/VST3_PARAMETER_AUTOMATION.md` | VST3-enabled engine builds against SDK 3.8.1 | (this commit) |
+| VST3 parameter automation | IMPLEMENTED (SDK + parameter map); real-plugin enumeration NOT VERIFIED (0 parameters reported) | `engine/src/vst_insert.*`, `scripts/test_vst3_automation.py`, `docs/VST3_PARAMETER_AUTOMATION.md` | VST3 engine builds; 4 plugins load; parameter test FAILS | fd07e55 + this commit |
 | Instrument presets | NOT STARTED | - | - | - |
 | Audio recording / monitoring | IN PROGRESS (mic take only) | `useVoiceRecorder.ts`, engine capture | - | - |
 | Project schema / migrations | AUTOMATED TESTED | `frontend/src/audio/projectSchema.ts` | 7 Vitest | 7bcc307 |

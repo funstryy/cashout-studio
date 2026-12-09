@@ -16,6 +16,7 @@
 #include "public.sdk/source/vst/hosting/module.h"
 #include "public.sdk/source/vst/hosting/parameterchanges.h"
 #include "public.sdk/source/vst/hosting/plugprovider.h"
+#include "public.sdk/source/common/memorystream.h"
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -194,6 +195,11 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
         }
         impl.component = impl.provider->getComponentPtr();
         impl.controller = impl.provider->getControllerPtr();
+        // Some plugins implement the edit controller on the component itself,
+        // and PlugProvider then hands back no separate controller.
+        if (!impl.controller && impl.component) {
+            impl.controller = FUnknownPtr<IEditController>(impl.component);
+        }
         if (!impl.component) {
             error = "plugin exposes no component";
             return nullptr;
@@ -206,6 +212,17 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
 
         impl.allocate();
         if (!impl.activate(error)) return nullptr;
+
+        // A fresh controller often has no parameters until it is given the
+        // component's state - that is where many plugins create them. This is
+        // the standard host step, and without it every plugin reported zero.
+        if (impl.controller && impl.component) {
+            MemoryStream state;
+            if (impl.component->getState(&state) == kResultOk) {
+                state.seek(0, IBStream::kIBSeekSet, nullptr);
+                impl.controller->setComponentState(&state);
+            }
+        }
 
         // The parameter map: index -> stable ParamID. Built once, on the
         // control thread, from the controller that is now connected.
@@ -273,6 +290,11 @@ void VstInsert::setParameter(int index, float value) {
 
 int VstInsert::parameterCount() const {
     return static_cast<int>(impl_->parameterIds.size());
+}
+
+int VstInsert::controllerParameterCount() const {
+    auto& impl = *impl_;
+    return impl.controller ? static_cast<int>(impl.controller->getParameterCount()) : -1;
 }
 
 std::uint32_t VstInsert::parameterId(int index) const {
