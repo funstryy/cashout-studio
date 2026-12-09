@@ -64,6 +64,8 @@ void Mixer::prepare(double sampleRate, std::uint32_t maxFrames) {
     // capture note in main.cpp - this is what makes "I wasn't recording"
     // recoverable instead of gone.
     capture_.reset(static_cast<std::size_t>(sampleRate_ * 30.0), 2);
+
+    sequencer_.prepare(sampleRate_);
 }
 
 bool Mixer::post(const Command& command) { return commands_.push(command); }
@@ -146,6 +148,28 @@ void Mixer::drainCommands() {
                 tempo_.store(command.value, std::memory_order_release);
                 break;
             }
+            case CommandType::RackChannel: {
+                sequencer_.setChannel(command.track, command.buffer, command.gain, command.pan,
+                                      command.slot, command.flagA);
+                break;
+            }
+            case CommandType::PatternNote: {
+                sequencer_.addNote(command.track, command.noteStep, command.noteKey,
+                                   command.gain, command.noteLength);
+                break;
+            }
+            case CommandType::PatternClear: {
+                sequencer_.clearPattern(command.track);
+                break;
+            }
+            case CommandType::PatternConfig: {
+                sequencer_.configure(command.track, command.slot, command.value);
+                break;
+            }
+            case CommandType::RackTransport: {
+                sequencer_.setPlaying(command.flagA);
+                break;
+            }
             case CommandType::None:
             default:
                 break;
@@ -207,22 +231,28 @@ void Mixer::render(float* out, std::uint32_t frames, int channels) {
             trackTouched[clip.track] = true;
         }
     }
+    const bool* rackTracks = sequencer_.usedTracks();
     for (int t = 0; t < kMaxTracks; ++t) {
         // A track needs its scratch cleared if anything can write to it or
-        // read from it this block: a clip, or an insert in ANY slot. Checking
-        // only slot 0 left a track with just a slot-3 insert processing the
-        // previous block's stale audio.
+        // read from it this block: a clip, an insert in ANY slot, or an
+        // instrument voice. Checking only slot 0 left a track with just a
+        // slot-3 insert processing the previous block's stale audio.
         bool hasInsert = false;
         for (auto* insert : tracks_[t].inserts) {
             if (insert != nullptr) { hasInsert = true; break; }
         }
-        if (!trackTouched[t] && !hasInsert) continue;
+        if (!trackTouched[t] && !hasInsert && !rackTracks[t]) continue;
         std::memset(scratchPointers_[static_cast<std::size_t>(t) * 2], 0, sizeof(float) * frames);
         std::memset(scratchPointers_[static_cast<std::size_t>(t) * 2 + 1], 0, sizeof(float) * frames);
         trackTouched[t] = true;
     }
 
     if (playing) renderClips(frames, position);
+    // Pattern playback has its own clock and runs whether or not the song is
+    // playing - that is what makes a rack a rack. Its voices land in the same
+    // track scratch, before the inserts, so instruments get the same effects
+    // as audio clips.
+    sequencer_.render(frames, scratchPointers_.data(), tempo_.load(std::memory_order_relaxed));
 
     std::memset(masterL_.data(), 0, sizeof(float) * frames);
     std::memset(masterR_.data(), 0, sizeof(float) * frames);
@@ -332,6 +362,10 @@ MixerSnapshot Mixer::snapshot() const {
     s.activeClips = activeClips_.load(std::memory_order_relaxed);
     s.masterPeakL = masterPeakL_.load(std::memory_order_relaxed);
     s.masterPeakR = masterPeakR_.load(std::memory_order_relaxed);
+    s.rackPlaying = sequencer_.playing();
+    s.rackStep = sequencer_.currentStep();
+    s.rackTotalSteps = sequencer_.totalSteps();
+    s.rackVoices = sequencer_.activeVoices();
     return s;
 }
 

@@ -159,6 +159,10 @@ std::string Engine::describeStatus() {
         .field("position", snap.positionSeconds)
         .field("tempo", snap.tempo)
         .field("clips", snap.activeClips)
+        .field("rackPlaying", snap.rackPlaying)
+        .field("rackStep", static_cast<long long>(snap.rackStep))
+        .field("rackSteps", static_cast<long long>(snap.rackTotalSteps))
+        .field("voices", static_cast<long long>(snap.rackVoices))
         .field("peakL", static_cast<double>(snap.masterPeakL))
         .field("peakR", static_cast<double>(snap.masterPeakR))
         .field("captureSeconds",
@@ -425,6 +429,58 @@ std::string Engine::handle(const std::string& line) {
         Command c;
         c.type = CommandType::SetTempo;
         c.value = number("bpm", 120.0);
+        return reply(mixer_.post(c));
+    }
+
+    // ── pattern sequencer ────────────────────────────────────────────────
+    if (cmd == "rackChannel") {
+        // A sampler instrument on a channel: the sample must already be loaded
+        // (load id path), and its pointer stays valid while it stays loaded.
+        const std::string id = text("id");
+        auto it = prepared_.find(id);
+        if (it == prepared_.end()) return reply(false, "load the sample first (load id path)");
+        Command c;
+        c.type = CommandType::RackChannel;
+        c.track = static_cast<int>(integer("channel", 0));
+        c.slot = static_cast<int>(integer("mixerTrack", -1));
+        c.buffer = it->second.get();
+        c.gain = static_cast<float>(number("gain", 1.0));
+        c.pan = static_cast<float>(number("pan", 0.0));
+        c.flagA = flag("enabled", true);
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "patternConfig") {
+        Command c;
+        c.type = CommandType::PatternConfig;
+        c.track = static_cast<int>(integer("stepsPerBar", 16));
+        c.slot = static_cast<int>(integer("bars", 1));
+        c.value = number("swing", 0.0);
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "patternNote") {
+        Command c;
+        c.type = CommandType::PatternNote;
+        c.track = static_cast<int>(integer("channel", 0));
+        c.noteStep = number("step", 0.0);
+        c.noteKey = static_cast<int>(integer("key", 60));
+        c.gain = static_cast<float>(number("velocity", 1.0));
+        c.noteLength = number("length", 0.0);
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "patternClear") {
+        Command c;
+        c.type = CommandType::PatternClear;
+        c.track = static_cast<int>(integer("channel", -1));
+        return reply(mixer_.post(c));
+    }
+
+    if (cmd == "rackPlay") {
+        Command c;
+        c.type = CommandType::RackTransport;
+        c.flagA = flag("play", true);
         return reply(mixer_.post(c));
     }
 

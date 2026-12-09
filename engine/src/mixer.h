@@ -17,6 +17,7 @@
 
 #include "audio_buffer.h"
 #include "lockfree.h"
+#include "sequencer.h"
 
 namespace cashout {
 
@@ -49,6 +50,11 @@ enum class CommandType : std::uint8_t {
     SetLoop,
     SetMaster,
     SetTempo,
+    RackChannel,     // a channel's sampler instrument: track, buffer, gain, pan, enabled
+    PatternNote,     // track = channel, noteStep, noteKey, gain = velocity, noteLength
+    PatternClear,    // track = channel, or -1 for every channel
+    PatternConfig,   // track = stepsPerBar, slot = bars, value = swing
+    RackTransport,   // flagA = playing
 };
 
 // Deliberately trivially copyable and pointer-only: this crosses to the
@@ -69,6 +75,10 @@ struct Command {
     bool flagB{false};   // solo
     bool flagC{false};   // armed
     double value{0.0};
+    // Pattern note payload (see CommandType::PatternNote).
+    int noteKey{60};
+    double noteStep{0.0};
+    double noteLength{0.0};
 };
 
 struct TrackState {
@@ -110,6 +120,11 @@ struct MixerSnapshot {
     int activeClips{0};
     float masterPeakL{0.0f};
     float masterPeakR{0.0f};
+    // Pattern playback, which runs on its own loop independently of the song.
+    bool rackPlaying{false};
+    int rackStep{0};
+    int rackTotalSteps{0};
+    int rackVoices{0};
 };
 
 class Mixer {
@@ -166,6 +181,8 @@ private:
     std::atomic<float> masterPeakR_{0.0f};
 
     AudioRing capture_;
+
+    Sequencer sequencer_;
 };
 
 }  // namespace cashout

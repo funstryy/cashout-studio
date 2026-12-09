@@ -11,12 +11,17 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # when you need them.
 option(CASHOUT_ENGINE_VST3 "Host VST3 plugins live in the signal path" ON)
 
+add_library(cashout_audio STATIC
+    src/mixer.cpp
+    src/sequencer.cpp
+    src/wav.cpp
+    src/dsp.cpp
+)
+target_include_directories(cashout_audio PUBLIC src)
+
 add_executable(cashout_engine
     src/main.cpp
     src/device.cpp
-    src/mixer.cpp
-    src/wav.cpp
-    src/dsp.cpp
     src/mastering.cpp
     src/json.cpp
 )
@@ -33,13 +38,17 @@ add_library(cashout_flp STATIC
 set_target_properties(cashout_flp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_include_directories(cashout_flp PUBLIC third_party/lynx_flp)
 
-target_link_libraries(cashout_engine PRIVATE cashout_flp)
+target_link_libraries(cashout_engine PRIVATE cashout_audio cashout_flp)
 
 # Test-only fixture generator (writes a real .flp through the reused writer).
 # Never installed: the installer ships the engine executable only.
 add_executable(flp_fixture tests/flp_fixture.cpp)
 set_target_properties(flp_fixture PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_link_libraries(flp_fixture PRIVATE cashout_flp)
+
+# Native engine tests: the mixer and sequencer without a device.
+add_executable(engine_tests tests/engine_tests.cpp)
+target_link_libraries(engine_tests PRIVATE cashout_audio)
 
 target_include_directories(cashout_engine PRIVATE src)
 
