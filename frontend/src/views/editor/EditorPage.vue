@@ -1519,12 +1519,11 @@ onBeforeRouteLeave((_to, _from, next) => {
       <!-- FL's window buttons. The shortcut is on the tooltip because that
            is how anybody ends up learning them. -->
       <div class="rack-strip flex flex-wrap items-center gap-1 border border-border px-1.5 py-1">
-        <button
+        <DawButton
           v-for="item in WINDOWS"
           :key="item.id"
-          type="button"
-          class="key flex items-center gap-1.5 px-2.5 py-1 text-[11px]"
-          :class="openPanel === item.id ? 'key-on' : ''"
+          class="gap-1.5 px-2.5 py-1 text-[11px]"
+          :active="openPanel === item.id"
           :title="`${t(item.label)} (${item.key})`"
           @click="showPanel(item.id)"
         >
@@ -1533,13 +1532,10 @@ onBeforeRouteLeave((_to, _from, next) => {
                works. -->
           <span
             class="led h-[4px] w-[4px]"
-            :style="{
-              background: openPanel === item.id ? 'currentColor' : '#0c1219',
-              color: openPanel === item.id ? 'currentColor' : 'transparent',
-            }"
+            :class="openPanel === item.id ? 'bg-current' : 'bg-panel-3 text-transparent'"
           ></span>
           <span class="text-[9px] text-text-faint">{{ item.key }}</span>{{ t(item.label) }}
-        </button>
+        </DawButton>
       </div>
 
       <TransportBar
@@ -1614,13 +1610,13 @@ onBeforeRouteLeave((_to, _from, next) => {
               <template v-if="loop.enabled">
                 <input
                   type="number" min="0" step="0.5" :value="loop.startSec"
-                  class="w-14 rounded bg-panel-2 px-1 py-0.5 text-[10px] tabular-nums text-text"
+                  class="well w-14 px-1 py-0.5 text-[10px] tabular-nums text-text"
                   :title="t('editor.loopStart')"
                   @change="setLoop({ startSec: Number(($event.target as HTMLInputElement).value) })"
                 />
                 <input
                   type="number" min="0" step="0.5" :value="loop.endSec"
-                  class="w-14 rounded bg-panel-2 px-1 py-0.5 text-[10px] tabular-nums text-text"
+                  class="well w-14 px-1 py-0.5 text-[10px] tabular-nums text-text"
                   :title="t('editor.loopEnd')"
                   @change="setLoop({ endSec: Number(($event.target as HTMLInputElement).value) })"
                 />
@@ -1787,7 +1783,7 @@ onBeforeRouteLeave((_to, _from, next) => {
               />
             </PanelFrame>
             <DawNotice v-if="exportError" tone="error">{{ exportError }}</DawNotice>
-            <p v-if="exportedOk" class="rounded-lg bg-panel-2 p-2 text-xs text-text-dim">{{ t('editor.exportedAsNewTrack') }}</p>
+            <DawNotice v-if="exportedOk" tone="success">{{ t('editor.exportedAsNewTrack') }}</DawNotice>
           </div>
           <div v-show="dockTab === 'rack'" class="flex min-h-0 flex-1 flex-col p-1.5">
             <PanelFrame
@@ -1827,12 +1823,7 @@ onBeforeRouteLeave((_to, _from, next) => {
           <span class="engraved text-[9px] font-semibold uppercase text-text-faint">
             {{ t('editor.toolsRail') }}
           </span>
-          <button
-            type="button"
-            class="px-1 text-[11px] text-text-faint hover:text-text"
-            :title="t('common.close')"
-            @click="toolsOpen = false"
-          >&#10005;</button>
+          <DawButton variant="ghost" class="px-1 text-[11px]" :title="t('common.close')" @click="toolsOpen = false">&#10005;</DawButton>
         </div>
         <div class="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-1.5">
         <PanelFrame :title="t('coproducer.title')" accent="#a78bfa" start-collapsed>
@@ -1911,39 +1902,34 @@ onBeforeRouteLeave((_to, _from, next) => {
     </DawDialog>
   </div>
 
-    <div
+    <DawDialog
       v-if="revoiceLaneIndex != null"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      @click.self="revoiceLaneIndex = null"
+      :title="t('revoice.title')"
+      width="28rem"
+      @close="revoiceLaneIndex = null"
     >
-      <div class="w-full max-w-md rounded-xl border border-border bg-panel p-4">
-        <h3 class="text-sm font-semibold text-text">{{ t('revoice.title') }}</h3>
-        <p class="mt-1 text-xs text-text-dim">{{ t('revoice.note') }}</p>
+      <p class="text-xs text-text-dim">{{ t('revoice.note') }}</p>
 
-        <ul v-if="voiceList.length" class="mt-3 max-h-60 space-y-1 overflow-y-auto">
-          <li v-for="voice in voiceList" :key="voice.name">
-            <button
-              type="button"
-              class="w-full rounded-lg border border-border px-3 py-2 text-left text-sm text-text hover:border-accent1/60 hover:bg-panel-2 disabled:opacity-50"
-              :disabled="revoiceBusy"
-              @click="applyRevoice(voice.name)"
-            >
-              {{ voice.name }}
-            </button>
-          </li>
-        </ul>
-        <p v-else class="mt-3 text-xs text-text-dim">{{ t('revoice.noVoices') }}</p>
+      <ul v-if="voiceList.length" class="mt-3 max-h-60 space-y-1 overflow-y-auto">
+        <li v-for="voice in voiceList" :key="voice.name">
+          <DawButton
+            class="w-full justify-start px-3 py-2 text-left text-sm"
+            :disabled="revoiceBusy"
+            @click="applyRevoice(voice.name)"
+          >
+            {{ voice.name }}
+          </DawButton>
+        </li>
+      </ul>
+      <p v-else class="mt-3 text-xs text-text-dim">{{ t('revoice.noVoices') }}</p>
 
-        <p v-if="revoiceBusy" class="mt-3 text-xs text-text-dim">{{ t('revoice.working') }}</p>
-        <p v-if="revoiceError" class="mt-2 rounded-lg bg-status-failed/10 p-2 text-xs text-status-failed">
-          {{ revoiceError }}
-        </p>
+      <p v-if="revoiceBusy" class="mt-3 text-xs text-text-dim">{{ t('revoice.working') }}</p>
+      <DawNotice v-if="revoiceError" tone="error" class="mt-2">{{ revoiceError }}</DawNotice>
 
-        <button type="button" class="mt-3 text-xs text-text-dim hover:text-text" @click="revoiceLaneIndex = null">
-          {{ t('common.cancel') }}
-        </button>
-      </div>
-    </div>
+      <template #footer>
+        <DawButton @click="revoiceLaneIndex = null">{{ t('common.cancel') }}</DawButton>
+      </template>
+    </DawDialog>
 
     <PluginRack
       v-if="rackPluginChannel"
@@ -1960,10 +1946,10 @@ onBeforeRouteLeave((_to, _from, next) => {
       @close="pluginLaneIndex = null"
       @apply="applyPlugin"
     />
-    <p v-if="pluginBusy" class="fixed bottom-4 right-4 z-50 rounded-lg border border-border bg-panel px-3 py-2 text-xs text-text">
-      {{ t('plugins.printing') }}
-    </p>
-    <p v-if="pluginError" class="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg bg-status-failed/20 px-3 py-2 text-xs text-status-failed">
-      {{ pluginError }}
-    </p>
+    <div v-if="pluginBusy" class="fixed bottom-4 right-4 z-50">
+      <DawNotice tone="info">{{ t('plugins.printing') }}</DawNotice>
+    </div>
+    <div v-if="pluginError" class="fixed bottom-4 right-4 z-50 max-w-sm">
+      <DawNotice tone="error">{{ pluginError }}</DawNotice>
+    </div>
 </template>
