@@ -5,6 +5,8 @@ import * as midiApi from '../../api/midi'
 import type { MidiSource, MidiStatus } from '../../api/midi'
 import { drawPianoRoll, parseMidiBytes, playMidiNotes } from '../../audio/miniMidiPlayer'
 import type { MidiParsed, MidiSynthHandle } from '../../audio/miniMidiPlayer'
+import DawButton from './daw/DawButton.vue'
+import DawNotice from './daw/DawNotice.vue'
 
 const props = defineProps<{ trackId: number }>()
 const { t } = useI18n()
@@ -161,27 +163,27 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="rounded-lg border border-border bg-panel-2">
-    <button
-      type="button"
-      class="flex w-full items-center justify-between px-3 py-2 text-xs font-medium text-text-dim"
+  <div class="card">
+    <DawButton
+      variant="ghost"
+      class="w-full justify-between"
       @click="expanded = !expanded"
     >
       <span>MIDI</span>
       <span aria-hidden="true">{{ expanded ? '▾' : '▸' }}</span>
-    </button>
+    </DawButton>
 
     <div v-if="expanded" class="space-y-2 border-t border-border/60 p-3">
       <p class="text-[11px] text-text-dim">
         {{ t('midiPanel.intro') }}
       </p>
 
-      <div v-if="actionError" class="rounded-lg bg-status-failed/10 p-2 text-xs text-status-failed">{{ actionError }}</div>
+      <DawNotice v-if="actionError" tone="error">{{ actionError }}</DawNotice>
 
       <div
         v-for="source in status?.available || []"
         :key="source"
-        class="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-panel p-2"
+        class="flex flex-wrap items-center gap-2 rounded-sm border border-border/60 bg-panel p-2"
       >
         <span class="min-w-24 text-xs text-text-dim">{{ SOURCE_LABELS[source] }}</span>
 
@@ -189,27 +191,20 @@ onBeforeUnmount(() => {
           <span class="text-xs text-text-dim">
             {{ status?.sources[source].status === 'queued' ? t('midiPanel.queued') : t('midiPanel.running') }}
           </span>
-          <button type="button" class="text-xs text-text-dim hover:text-status-failed" @click="cancel(source)">{{ t('midiPanel.cancel') }}</button>
+          <DawButton variant="ghost" class="text-status-failed" @click="cancel(source)">{{ t('midiPanel.cancel') }}</DawButton>
         </template>
 
         <template v-else-if="status?.sources[source].status === 'done'">
-          <button
-            type="button"
-            class="rounded px-2 py-0.5 text-xs font-medium"
-            :class="playingSource === source ? 'bg-status-failed text-white' : 'accent-gradient text-white'"
+          <DawButton
+            :active="playingSource === source"
+            accent="var(--color-status-failed)"
             @click="togglePlayMidi(source)"
           >
             {{ playingSource === source ? t('midiPanel.stop') : t('midiPanel.listen') }}
-          </button>
-          <button
-            type="button"
-            class="rounded border border-border bg-panel px-2 py-0.5 text-xs text-text hover:bg-panel-2"
-            @click="toggleRoll(source)"
-          >
-            {{ t('midiPanel.notes') }}
-          </button>
-          <button type="button" class="text-xs text-accent1 hover:underline" @click="download(source)">{{ t('midiPanel.download') }}</button>
-          <button type="button" class="text-xs text-text-dim hover:underline" @click="start(source, true)">{{ t('midiPanel.recreate') }}</button>
+          </DawButton>
+          <DawButton @click="toggleRoll(source)">{{ t('midiPanel.notes') }}</DawButton>
+          <DawButton variant="ghost" class="text-accent1" @click="download(source)">{{ t('midiPanel.download') }}</DawButton>
+          <DawButton variant="ghost" @click="start(source, true)">{{ t('midiPanel.recreate') }}</DawButton>
 
           <div v-if="openRollSource === source" class="mt-2 w-full space-y-1">
             <div class="flex items-center justify-between text-[10px] text-text-dim">
