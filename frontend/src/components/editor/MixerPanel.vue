@@ -258,17 +258,15 @@ const editing = computed(() => liveInserts.value.find((effect) => effect.id === 
 
         <ul v-else class="space-y-0.5">
           <li v-for="(slot, index) in slots" :key="index">
-            <button
-              type="button"
-              class="flex w-full items-center gap-1.5 rounded border px-1.5 py-1 text-left text-[10px] transition-colors"
-              :class="slot
-                ? 'border-accent1/30 bg-accent1/10 text-text hover:border-accent1/60'
-                : 'border-dashed border-border text-text-faint hover:border-accent1/40 hover:text-text-dim'"
+            <DawButton
+              class="w-full justify-start gap-1.5"
+              :class="slot ? '' : 'border-dashed border-border'"
+              :active="Boolean(slot)"
               @click="emit('openPlugins', { laneIndex: selected!, pluginPath: slot?.path })"
             >
               <span class="w-3 shrink-0 tabular-nums opacity-50">{{ index + 1 }}</span>
               <span class="truncate">{{ slot ? slot.name : t('dawMixer.emptySlot') }}</span>
-            </button>
+            </DawButton>
           </li>
         </ul>
 
