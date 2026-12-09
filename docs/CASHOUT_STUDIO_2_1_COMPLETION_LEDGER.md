@@ -50,3 +50,21 @@ COMPLETE.
 - VST3 automation (SDK and a test plugin absent).
 - Offline run with network disabled.
 - Low-end hardware performance.
+
+## Latest verification sweep
+
+- Native engine: 71/71 assertions.
+- Frontend: 53/53 Vitest, `vue-tsc` clean.
+- Backend: unittest OK.
+- Edition checks: pass.
+- AI isolation: 62 source files unchanged.
+- Locale parity: 1,369 strings.
+
+UI surfaces on the shared design system: Preferences, Help, plugin manager,
+audio settings, MIDI settings, onboarding, error/recovery, About, export,
+recording, projects page.
+
+Open: protected AI/multiplayer presentation (needs the owner's authorization),
+hardware MIDI/WASAPI verification (needs devices), Producer/Complete installers
+(need the AI runtime payload), commercial VST3 parameter enumeration (isolated
+to the MSVC/MinGW boundary; the controller's vtable is plugin-owned).
