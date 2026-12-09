@@ -240,3 +240,13 @@ refuses it - a concrete lead for the missing parameters. Handing it a
 HostMessage as a fallback crashed the plugin, so the requested interface must
 be identified (log the iid) and the correct object supplied. The MinGW plugin
 still enumerates Gain and automates (RMS 0.165 -> 0.216).
+
+### The refused object is an IMessage
+
+`hostCreated: -1` in the load reply decodes to: the plugin asked for an
+**IMessage** (code 1) whose class id is not IMessage's own id - the SDK host
+only creates a message when cid == iid, so it refuses. A generic HostMessage
+returned for that request crashed the plugin, which suggests it expects an
+object of its own message class rather than any IMessage. This is the
+concrete cause of the failed host-context request; whether the zero
+parameter count follows from it is the next question to test.
