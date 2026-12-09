@@ -39,6 +39,14 @@ Areas 19 and 20 are inside `installer/protected_ai_files.sha256`. Editing them
 requires the owner's explicit authorization and an update of that manifest;
 the AI isolation check must keep passing otherwise.
 
+## Shared components migrated
+
+Beyond the 22 areas, these shared components now use the design system:
+`DawButton`, `DawDialog`, `DawField`, `DawSelect`, `DawToggle`, `DawNotice`,
+`DawPanel` (the primitives themselves), plus `PageFrame`, `EditableTitle`,
+`StatusBadge`, `ProgressBar`, `ChipGroup`, `FilterSortBar`, `TagInput`,
+`CollapsibleDetails`, `MenuBar`, `HelpModal` and `PreferencesDialog`.
+
 ## Not finished
 
 The main shell, the channel rows, the piano roll grid, playlist clip chrome,
