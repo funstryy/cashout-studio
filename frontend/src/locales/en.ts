@@ -1549,6 +1549,18 @@ export default {
     downloadTitle: 'Download the selected variant',
     downloadVariant: 'Download variant #{n}',
   },
+  automation: {
+    title: 'Automation',
+    add: 'Add clip',
+    noTargets: 'No automatable parameters yet: add an instrument, a track or an effect first.',
+    start: 'Start',
+    length: 'Length',
+    point: 'Point',
+    step: 'Step',
+    linear: 'Linear',
+    smooth: 'Smooth',
+    hint: 'Click the canvas to add a point, drag a point to move it, right-click to delete.',
+  },
   storeErrors: {
     noSamplesToLabel: 'No samples to label',
     labelingFailed: 'Labeling failed',

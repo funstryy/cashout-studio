@@ -214,6 +214,8 @@ export interface AutomationPoint {
  */
 export interface AutomationClip {
   id: string
+  /** Optional display name; the target label is used when absent. */
+  name?: string
   target: string
   startSec: number
   lengthSec: number

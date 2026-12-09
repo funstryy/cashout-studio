@@ -37,6 +37,8 @@ import CollabPanel from '../../components/editor/CollabPanel.vue'
 import AudioEnginePanel from '../../components/editor/AudioEnginePanel.vue'
 import MasteringPanel from '../../components/editor/MasteringPanel.vue'
 import CoProducerPanel from '../../components/editor/CoProducerPanel.vue'
+import AutomationEditor from '../../components/editor/AutomationEditor.vue'
+import { buildAutomationTargets } from '../../audio/automationModel'
 import { defaultRack, newRackChannel, rackTotalSteps, renderRack } from '../../audio/channelRack'
 import * as pluginsApi from '../../api/plugins'
 import * as voicesApi from '../../api/voices'
@@ -1113,6 +1115,15 @@ function autosaveNow(): void {
   })
 }
 
+/** Automation targets are discovered from the project, never hardcoded. */
+const automationTargets = computed(() => buildAutomationTargets(store.project))
+
+/** Automation edits are ordinary project edits: one undo step each. */
+function onAutomationUpdate(clips: NonNullable<typeof store.project.automation>) {
+  store.project.automation = clips
+  store.commitSnapshot()
+}
+
 const collabPanel = ref<{ reveal: () => void } | null>(null)
 // The co-producer's "master it" note opens the mastering panel rather than
 // mastering behind the user's back - it is a suggestion, not an autopilot.
@@ -1764,6 +1775,15 @@ onBeforeRouteLeave((_to, _from, next) => {
 
         <PanelFrame :title="t('designer.title')" accent="#f0b429" start-collapsed>
           <EffectDesigner />
+        </PanelFrame>
+
+        <PanelFrame :title="t('automation.title')" accent="#24e1c0" start-collapsed>
+          <AutomationEditor
+            :clips="store.project.automation ?? []"
+            :targets="automationTargets"
+            :start-sec="store.playheadSec"
+            @update:clips="onAutomationUpdate"
+          />
         </PanelFrame>
 
         <PanelFrame v-if="edition.has('ai_generation')" :title="t('genFill.title')" accent="#a78bfa" start-collapsed>
