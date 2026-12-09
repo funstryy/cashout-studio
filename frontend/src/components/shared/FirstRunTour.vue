@@ -23,6 +23,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import DawButton from './daw/DawButton.vue'
 
 const { t, tm, rt } = useI18n()
 
@@ -151,27 +152,12 @@ onMounted(() => {
       </div>
 
       <footer class="divider-engraved flex items-center gap-2 px-3 py-2">
-        <button
-          type="button"
-          class="text-[10px] text-text-faint transition-colors hover:text-text"
-          @click="neverAgain"
-        >{{ t('tour.never') }}</button>
+        <DawButton variant="ghost" @click="neverAgain">{{ t('tour.never') }}</DawButton>
 
         <div class="ml-auto flex items-center gap-1.5">
-          <button type="button" class="key px-2.5 py-1 text-[11px]" @click="close">
-            {{ t('tour.skip') }}
-          </button>
-          <button
-            v-if="stepIndex > 0"
-            type="button"
-            class="key px-2.5 py-1 text-[11px]"
-            @click="stepIndex -= 1"
-          >{{ t('tour.back') }}</button>
-          <button
-            type="button"
-            class="accent-gradient px-3 py-1 text-[11px]"
-            @click="next"
-          >{{ isLast ? t('tour.done') : t('tour.next') }}</button>
+          <DawButton @click="close">{{ t('tour.skip') }}</DawButton>
+          <DawButton v-if="stepIndex > 0" @click="stepIndex -= 1">{{ t('tour.back') }}</DawButton>
+          <DawButton variant="primary" @click="next">{{ isLast ? t('tour.done') : t('tour.next') }}</DawButton>
         </div>
       </footer>
     </div>
