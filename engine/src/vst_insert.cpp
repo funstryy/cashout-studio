@@ -226,14 +226,16 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
 
         // The parameter map: index -> stable ParamID. Built once, on the
         // control thread, from the controller that is now connected.
+        // Enumerated with getParameterInfo rather than getParameterCount:
+        // every real plugin tested returned a count of 0, and the info call is
+        // the one that carries the data. It currently returns nothing either,
+        // which is recorded in docs/VST3_PARAMETER_AUTOMATION.md - the map is
+        // correctly empty rather than full of invented parameters.
         if (impl.controller) {
-            const int32 count = impl.controller->getParameterCount();
-            impl.parameterIds.reserve(static_cast<std::size_t>(count));
-            for (int32 i = 0; i < count; ++i) {
+            for (int32 i = 0; i < 1024; ++i) {
                 ParameterInfo info{};
-                if (impl.controller->getParameterInfo(i, info) == kResultOk) {
-                    impl.parameterIds.push_back(info.id);
-                }
+                if (impl.controller->getParameterInfo(i, info) != kResultOk) break;
+                impl.parameterIds.push_back(info.id);
             }
         }
         error.clear();

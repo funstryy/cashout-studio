@@ -65,13 +65,22 @@ Result with four installed plugins (pureLimit, Thorus, Gatelab 2, trueBalance):
 - Therefore **no parameter could be automated or rendered**, and VST3
   automation is **not verified**. The test correctly reports FAIL.
 
-This is a host-side problem, not a plugin-specific one. Next lines of
-investigation: whether the controller received from `PlugProvider` is the
-instance the component is connected to; calling `setComponentHandler`; and
-comparing against a plugin built with the same toolchain (the SDK samples) to
-separate a plugin issue from a MinGW/MSVC ABI issue. The existing
-`setParameter(id, value)` delivery path is implemented and compiles, but it
-must not be described as working until this test passes.
+This is a host-side problem, not a plugin-specific one. The first follow-up
+experiment - enumerate with `getParameterInfo` instead of trusting
+`getParameterCount` - also returned nothing (`getParameterInfo(0)` fails), so
+the controller answers no parameter queries at all.
+
+Next lines of investigation, in order of cost:
+
+1. `setComponentHandler` on the controller (no ready-made handler in the SDK;
+   a minimal `IComponentHandler` has to be implemented).
+2. Build one of the SDK sample plugins with this same MinGW/clang toolchain
+   and load it: if it reports parameters, the fault is in the MSVC/MinGW
+   boundary of the controller interface; if not, it is in this host's
+   provider setup. This needs disk space and is the decisive experiment.
+
+The existing `setParameter(id, value)` delivery path is implemented and
+compiles, but it must not be described as working until this test passes.
 
 The plugin editor, parameter list in the UI and ParamID persistence depend on
 enumeration working, so they remain open.
