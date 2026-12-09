@@ -80,7 +80,18 @@ public:
     tresult PLUGIN_API createInstance (TUID cid, TUID iid, void** obj) override {
         ++requests_;
         const tresult result = app_ ? app_->createInstance (cid, iid, obj) : kNotImplemented;
-        if (result == kResultOk) ++created_;
+        if (result == kResultOk) {
+            ++created_;
+            return result;
+        }
+        // Diagnostic encoding for the load reply: a refused request is stored
+        // as -code, so hostCreated says WHICH interface was wanted:
+        // 1 IMessage, 2 IAttributeList, 3 IPlugInterfaceSupport, 9 other.
+        int code = 9;
+        if (FUnknownPrivate::iidEqual (iid, IMessage::iid)) code = 1;
+        else if (FUnknownPrivate::iidEqual (iid, IAttributeList::iid)) code = 2;
+        else if (FUnknownPrivate::iidEqual (iid, IPlugInterfaceSupport::iid)) code = 3;
+        created_ = -code;
         return result;
     }
 
