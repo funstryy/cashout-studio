@@ -68,3 +68,19 @@ Open: protected AI/multiplayer presentation (needs the owner's authorization),
 hardware MIDI/WASAPI verification (needs devices), Producer/Complete installers
 (need the AI runtime payload), commercial VST3 parameter enumeration (isolated
 to the MSVC/MinGW boundary; the controller's vtable is plugin-owned).
+
+## Update after the design-system migration commits
+
+Migrated to the shared primitives since the sweep above: Preferences, Help,
+plugin manager, audio settings, MIDI settings, onboarding, error/recovery,
+About, export, recording panel, projects page, Home panels, automation editor,
+TransportBar controls, Mixer strip and insert controls, FileBrowser controls,
+playlist toolbar and PageFrame.
+
+Latest verified commit: `f4985ff` (branch `feature/cashout-studio-2.1`).
+
+Unchanged open items: protected AI/multiplayer views (need the owner's
+authorization), hardware MIDI/WASAPI verification (need devices),
+Producer/Complete installers (need the AI runtime payload), and commercial
+VST3 parameter enumeration (controller exposes a unit but zero parameters
+despite a correct plugin-owned vtable and a successful state handshake).
