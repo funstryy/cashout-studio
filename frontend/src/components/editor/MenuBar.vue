@@ -18,6 +18,7 @@
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import DawButton from '../shared/daw/DawButton.vue'
 
 const props = defineProps<{
   canUndo: boolean
@@ -146,13 +147,12 @@ onBeforeUnmount(() => {
 <template>
   <div data-menubar class="rack-strip relative z-40 flex h-6 items-center gap-0 px-1">
     <div v-for="menu in menus()" :key="menu.id" class="relative">
-      <button
-        type="button"
-        class="h-[22px] rounded-[1px] px-2 text-[11px] transition-colors"
-        :class="open === menu.id ? 'bg-accent1/20 text-text' : 'text-text-dim hover:text-text'"
+      <DawButton
+        class="h-[22px] px-2"
+        :active="open === menu.id"
         @click="open = open === menu.id ? null : menu.id"
         @pointerenter="onEnter(menu.id)"
-      >{{ menu.label }}</button>
+      >{{ menu.label }}</DawButton>
 
       <div
         v-if="open === menu.id"
@@ -160,13 +160,11 @@ onBeforeUnmount(() => {
       >
         <template v-for="(item, i) in menu.items" :key="i">
           <div v-if="item.kind === 'separator'" class="divider-engraved my-1"></div>
-          <button
+          <DawButton
             v-else
-            type="button"
-            class="flex w-full items-center gap-3 px-2.5 py-[3px] text-left text-[11px] transition-colors"
-            :class="item.disabled
-              ? 'cursor-default text-text-faint/50'
-              : 'text-text-dim hover:bg-accent1/15 hover:text-text'"
+            variant="ghost"
+            class="w-full justify-start gap-3 px-2.5"
+            :disabled="item.disabled"
             @click="choose(item)"
           >
             <span class="w-3 shrink-0 text-accent1">{{ item.checked ? '✓' : '' }}</span>
@@ -174,7 +172,7 @@ onBeforeUnmount(() => {
             <span v-if="item.keys" class="shrink-0 text-[10px] tabular-nums text-text-faint">
               {{ item.keys }}
             </span>
-          </button>
+          </DawButton>
         </template>
       </div>
     </div>
