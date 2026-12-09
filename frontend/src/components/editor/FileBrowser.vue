@@ -241,21 +241,17 @@ onMounted(loadRoots)
       <!-- Root list -->
       <ul v-else-if="!cwd && !searching" class="space-y-0.5">
         <li v-for="root in roots" :key="root.key" class="group flex items-center">
-          <button
-            type="button"
-            class="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 text-left text-[11px] text-text-dim hover:bg-panel-2 hover:text-text"
-            @click="open(root.path)"
-          >
+          <DawButton class="min-w-0 flex-1 justify-start gap-1.5" @click="open(root.path)">
             <span class="text-accent2">▸</span>
             <span class="truncate">{{ root.label }}</span>
-          </button>
-          <button
+          </DawButton>
+          <DawButton
             v-if="root.removable"
-            type="button"
-            class="px-1 text-[10px] text-text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:text-status-failed"
+            variant="danger"
+            class="opacity-0 group-hover:opacity-100"
             :title="t('browser.removeFolder')"
             @click="dropRoot(root)"
-          >✕</button>
+          >✕</DawButton>
         </li>
       </ul>
 
@@ -271,15 +267,15 @@ onMounted(loadRoots)
           :draggable="!entry.is_dir"
           @dragstart="onDragStart($event, entry)"
         >
-          <button
+          <DawButton
             v-if="entry.is_dir"
-            type="button"
-            class="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11px] text-text-dim hover:text-text"
+            variant="ghost"
+            class="min-w-0 flex-1 justify-start gap-1.5"
             @click="open(entry.path)"
           >
             <span class="text-accent2">▸</span>
             <span class="truncate">{{ entry.name }}</span>
-          </button>
+          </DawButton>
 
           <template v-else>
             <DawButton
