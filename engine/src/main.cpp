@@ -1258,6 +1258,27 @@ std::string Engine::handle(const std::string& line) {
         return reply(true);
     }
 
+    if (cmd == "insertState") {
+        // The plugin's own state, for saving it in the project.
+        const int track = static_cast<int>(integer("track", 0));
+        const int slot = static_cast<int>(integer("slot", 0));
+        auto it = vstSlots_.find({track, slot});
+        if (it == vstSlots_.end()) return reply(false, "no VST3 insert in that slot");
+        json::Writer w;
+        w.openObject().field("ok", true).field("state", it->second->getState()).closeObject();
+        return w.str();
+    }
+
+    if (cmd == "insertSetState") {
+        // Reopening a project: the plugin gets its state back.
+        const int track = static_cast<int>(integer("track", 0));
+        const int slot = static_cast<int>(integer("slot", 0));
+        auto it = vstSlots_.find({track, slot});
+        if (it == vstSlots_.end()) return reply(false, "no VST3 insert in that slot");
+        if (!it->second->setState(text("state"))) return reply(false, "the plugin refused the state");
+        return reply(true);
+    }
+
     if (cmd == "insertProbe") {
         // Runtime diagnostic for the ABI investigation: does a parameter
         // write/read round-trip on this plugin's controller?

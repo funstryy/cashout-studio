@@ -17,7 +17,7 @@ COMPLETE.
 | Native MIDI input (WinMM) | IMPLEMENTED, hardware not verified | `engine/src/midi_input.*`, `main.cpp` | parse/queue/overflow/live routing/bend/mod/panic (engine tests); deterministic TCP test recorded a note (key 64, 0.501 s, 110/127) | 87440f0 |
 | MIDI recording into patterns | IMPLEMENTED | engine `midiTake` + rack UI | engine take verified; UI compiles | 87440f0 |
 | Pitch bend / mod wheel DSP | AUTOMATED TESTED | `instrument.*`, `sequencer.*` | engine tests | 87440f0 |
-| VST3 parameter automation | AUTOMATED TESTED on commercial plugins (host-context bug fixed: plugins now enumerate and automate); MIDI events and pattern notes delivered to inserts; sample-accurate automation offsets; offline block truncation fixed; plugin load is SEH-guarded; full out-of-process isolation not implemented | `engine/src/vst_insert.*`, `engine/src/mixer.*`, `engine/src/sequencer.*`, `engine/src/main.cpp`, `engine/CMakeLists.txt`, `engine/tests/mini_plugin.cpp`, `scripts/test_vst3_automation.py`, `scripts/test_vst3_midi.py`, `scripts/patch_vst3sdk.ps1`, `docs/VST3_PARAMETER_AUTOMATION.md` | mini 82.4%; Bertom VocalCompressor Compress 67.9%; Gatelab 2 Dry Wet 11.0%; MIDI test: live notes, mapped mod wheel, automation @192, pattern note @367 and its release @223; pureLimit/Thorus enumerate (7/2091) but their DSP ignores host changes; trueBalance's MSVC exception is caught and the engine survives | this commit |
+| VST3 parameter automation | AUTOMATED TESTED on commercial plugins (host-context bug fixed: plugins now enumerate and automate); MIDI events and pattern notes delivered to inserts; sample-accurate automation offsets; offline block truncation fixed; live insert state save/restore; plugin load is SEH-guarded; full out-of-process isolation not implemented | `engine/src/vst_insert.*`, `engine/src/mixer.*`, `engine/src/sequencer.*`, `engine/src/main.cpp`, `engine/CMakeLists.txt`, `engine/tests/mini_plugin.cpp`, `scripts/test_vst3_automation.py`, `scripts/test_vst3_midi.py`, `scripts/patch_vst3sdk.ps1`, `docs/VST3_PARAMETER_AUTOMATION.md` | mini 82.4%; Bertom VocalCompressor Compress 67.9%; Gatelab 2 Dry Wet 11.0%; MIDI test: live notes, mapped mod wheel, automation @192, pattern note @367 and its release @223; pureLimit/Thorus enumerate (7/2091) but their DSP ignores host changes; trueBalance's MSVC exception is caught and the engine survives | this commit |
 | Instrument presets | IMPLEMENTED and AUTOMATED TESTED (store + model); panel not yet run in the desktop app | `backend/app/presets.py`, `routes_presets.py`, `frontend/src/audio/instrumentModel.ts`, `InstrumentPanel.vue` | 5 backend + 5 frontend tests | this commit |
 | Audio recording / monitoring | IMPLEMENTED and AUTOMATED TESTED (WASAPI shared-mode capture client in `input_device.cpp`); physical device verification pending | `engine/src/input_capture.h`, `input_device.*`, `mixer.*`, `main.cpp` | engine tests: monitor audible, record ring drained, injected tone in take; capture client is event-driven on its own thread | 890fd6c |
 | Project schema / migrations | AUTOMATED TESTED | `frontend/src/audio/projectSchema.ts` | 7 Vitest | 7bcc307 |
@@ -113,8 +113,9 @@ from File ▸ Project settings (`7e1858c`).
 - Locale parity: 1384 strings.
 - VST3: Cashout Mini Test 82.4%; Bertom VocalCompressor Compress 67.9%;
   Gatelab 2 Dry Wet 11.0%; MIDI events, an automation point at sample offset
-  192 and a pattern note at @367 with its release at @223 verified through the
-  plugin's own log (the block-truncation fix raised the measured effects).
+  192, a pattern note at @367 with its release at @223, and a Gain state
+  round-trip (0.9 -> 0.1 -> 0.9) verified through the plugin's own log (the
+  block-truncation fix raised the measured effects).
 - Core installer: 33.0 MB installer / 41.1 MB payload, native engine included.
 
 Unchanged open items: protected AI/multiplayer views (need the owner's

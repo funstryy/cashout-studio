@@ -77,6 +77,11 @@ public:
     int processCalls() const;
     int changeBlocks() const;
     int lastChangeId() const;
+    /** The plugin's state (component + controller) as a hex string, or empty
+     *  on failure. What a project saves to reopen the plugin exactly. */
+    std::string getState();
+    /** Restores a state produced by getState(). Returns false on bad data. */
+    bool setState(const std::string& hex);
     /** The stable VST3 identity of a parameter, 0-based index. */
     std::uint32_t parameterId(int index) const;
     std::string parameterName(int index) const;

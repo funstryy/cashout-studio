@@ -9,6 +9,7 @@
 #include "public.sdk/source/vst/vstsinglecomponenteffect.h"
 #include "public.sdk/source/main/pluginfactory.h"
 #include "public.sdk/source/vst/vstparameters.h"
+#include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
@@ -69,6 +70,33 @@ public:
         (void) channel;
         if (busIndex != 0 || midiControllerNumber != kCtrlModWheel) return kResultFalse;
         id = 0;
+        return kResultOk;
+    }
+
+    // A real state, so the host's save/restore path can be tested: the Gain
+    // value as a double. (The SDK defaults answer kNotImplemented.)
+    tresult PLUGIN_API getState(IBStream* state) override {
+        if (state == nullptr) return kResultFalse;
+        const double value = parameters.getParameterCount() > 0
+            ? parameters.getParameter(0)->getNormalized()
+            : 1.0;
+        logLine("getState value " + std::to_string(value));
+        int32 written = 0;
+        if (state->write(const_cast<double*>(&value), sizeof(value), &written) != kResultOk) {
+            return kResultFalse;
+        }
+        return written == sizeof(value) ? kResultOk : kResultFalse;
+    }
+
+    tresult PLUGIN_API setState(IBStream* state) override {
+        if (state == nullptr) return kResultFalse;
+        double value = 1.0;
+        int32 read = 0;
+        if (state->read(&value, sizeof(value), &read) != kResultOk || read != sizeof(value)) {
+            return kResultFalse;
+        }
+        logLine("setState value " + std::to_string(value));
+        if (parameters.getParameterCount() > 0) parameters.getParameter(0)->setNormalized(value);
         return kResultOk;
     }
 

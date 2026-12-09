@@ -111,6 +111,8 @@ def main() -> int:
 
         env = dict(os.environ)
         env["CASHOUT_MINI_LOG"] = str(log)
+        restored: dict = {}
+        gain = None
         engine = Engine(engine_path, args.port, env)
         try:
             engine.call(cmd="load", id="tone", path=str(tone))
@@ -162,6 +164,18 @@ def main() -> int:
             print("pattern render:", reply)
             if not reply.get("ok"):
                 return 1
+
+            # Plugin state round-trip: save at one value, move away, restore.
+            engine.call(cmd="insertParamId", track=0, slot=0, id=0, value=0.9)
+            saved = engine.call(cmd="insertState", track=0, slot=0)
+            engine.call(cmd="insertParamId", track=0, slot=0, id=0, value=0.1)
+            restored = engine.call(cmd="insertSetState", track=0, slot=0, state=saved.get("state", ""))
+            params = engine.call(cmd="insertParams", track=0, slot=0)
+            gain = next((p["value"] for p in params.get("parameters") or [] if p["id"] == 0), None)
+            raw_state = bytes.fromhex(saved.get("state", ""))
+            print("state round-trip:", {"saved_bytes": len(raw_state),
+                                        "raw": raw_state.hex(),
+                                        "restore": restored, "gain": gain})
         finally:
             engine.close()
 
@@ -184,6 +198,10 @@ def main() -> int:
         # 368) and the one-step gate releases at 6368 (block 12 -> offset
         # 224). The sequencer truncates a floating-point 367.999 to 367, so
         # the check allows one sample.
+        state_ok = restored.get("ok") and gain is not None and abs(float(gain) - 0.9) < 0.01
+        print(("PASS: " if state_ok else "FAIL: ") + "plugin state was saved and restored")
+        failed = failed or not state_ok
+
         note_on = re.search(r"noteOn 64 1\.000000 0 @(\d+)", received)
         note_off = re.search(r"noteOff 64 0 @(\d+)", received)
         for match, expected, what in (

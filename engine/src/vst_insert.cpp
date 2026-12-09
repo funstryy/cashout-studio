@@ -405,6 +405,54 @@ void VstInsert::Impl::collectNoteEvents(std::uint32_t frames) {
     for (int i = 0; i < queuedCount; ++i) inputEvents.addEvent(queued[i].event);
 }
 
+namespace {
+
+std::string toHex(const void* data, std::size_t size) {
+    static const char* digits = "0123456789abcdef";
+    const auto* bytes = static_cast<const unsigned char*>(data);
+    std::string text;
+    text.reserve(size * 2);
+    for (std::size_t i = 0; i < size; ++i) {
+        text.push_back(digits[bytes[i] >> 4]);
+        text.push_back(digits[bytes[i] & 0x0f]);
+    }
+    return text;
+}
+
+int hexDigit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+bool fromHex(const std::string& text, std::vector<unsigned char>& out) {
+    if (text.size() % 2 != 0) return false;
+    out.clear();
+    out.reserve(text.size() / 2);
+    for (std::size_t i = 0; i < text.size(); i += 2) {
+        const int high = hexDigit(text[i]);
+        const int low = hexDigit(text[i + 1]);
+        if (high < 0 || low < 0) return false;
+        out.push_back(static_cast<unsigned char>((high << 4) | low));
+    }
+    return true;
+}
+
+// Little-endian size prefix, so a state is self-describing.
+void appendSize(std::string& out, std::uint32_t value) {
+    for (int i = 0; i < 4; ++i) out.push_back(static_cast<char>((value >> (i * 8)) & 0xff));
+}
+
+std::uint32_t readSize(const std::vector<unsigned char>& data, std::size_t at) {
+    return static_cast<std::uint32_t>(data[at]) |
+           (static_cast<std::uint32_t>(data[at + 1]) << 8) |
+           (static_cast<std::uint32_t>(data[at + 2]) << 16) |
+           (static_cast<std::uint32_t>(data[at + 3]) << 24);
+}
+
+} // namespace
+
 VstInsert::VstInsert() : impl_(std::make_unique<Impl>()) {}
 
 VstInsert::~VstInsert() {
@@ -745,6 +793,61 @@ float VstInsert::parameterValue(int index) const {
     auto& impl = *impl_;
     if (!impl.controller || index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return 0.0f;
     return static_cast<float>(impl.controller->getParamNormalized(impl.parameterIds[static_cast<std::size_t>(index)]));
+}
+
+std::string VstInsert::getState() {
+    auto& impl = *impl_;
+    // Either half may refuse: a single-component plugin often answers one of
+    // the two getState calls with kNotImplemented. Whatever exists is saved.
+    MemoryStream componentState;
+    const bool hasComponent =
+        impl.component && impl.component->getState(&componentState) == kResultOk;
+    MemoryStream controllerState;
+    const bool hasController =
+        impl.controller && impl.controller->getState(&controllerState) == kResultOk;
+    if (!hasComponent && !hasController) return {};
+
+    std::string blob;
+    appendSize(blob, hasComponent ? static_cast<std::uint32_t>(componentState.getSize()) : 0);
+    if (hasComponent) blob.append(componentState.getData(), componentState.getSize());
+    appendSize(blob, hasController ? static_cast<std::uint32_t>(controllerState.getSize()) : 0);
+    if (hasController) blob.append(controllerState.getData(), controllerState.getSize());
+    return toHex(blob.data(), blob.size());
+}
+
+bool VstInsert::setState(const std::string& hex) {
+    auto& impl = *impl_;
+    std::vector<unsigned char> bytes;
+    if (!fromHex(hex, bytes) || bytes.size() < 8) return false;
+    const std::uint32_t componentSize = readSize(bytes, 0);
+    if (bytes.size() < 8 + static_cast<std::size_t>(componentSize)) return false;
+    const std::uint32_t controllerSize = readSize(bytes, 4 + static_cast<std::size_t>(componentSize));
+    if (bytes.size() < 8 + static_cast<std::size_t>(componentSize) + controllerSize) return false;
+
+    // Layout: [u32 component size][component][u32 controller size][controller]
+    char* componentData = reinterpret_cast<char*>(bytes.data() + 4);
+    bool applied = false;
+    if (componentSize > 0 && impl.component) {
+        MemoryStream stream(componentData, componentSize);
+        applied = impl.component->setState(&stream) == kResultOk || applied;
+    }
+    // A split controller learns the component's settings through
+    // setComponentState, then restores its own state. A single-component
+    // plugin must skip setComponentState: it is the same object, and its
+    // component state is not what that call expects.
+    if (impl.controller) {
+        const bool split = static_cast<const void*>(impl.controller.get()) !=
+                           static_cast<const void*>(impl.component.get());
+        if (componentSize > 0 && split) {
+            MemoryStream componentStream(componentData, componentSize);
+            applied = impl.controller->setComponentState(&componentStream) == kResultOk || applied;
+        }
+        if (controllerSize > 0) {
+            MemoryStream controllerStream(componentData + componentSize, controllerSize);
+            applied = impl.controller->setState(&controllerStream) == kResultOk || applied;
+        }
+    }
+    return applied;
 }
 
 void VstInsert::process(float* const* channels, int channelCount, std::uint32_t frames) {    auto& impl = *impl_;

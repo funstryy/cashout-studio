@@ -387,6 +387,26 @@ VocalCompressor 56.2% -> 67.9%.
 
 Still open: per-note expression is not sent.
 
+## Plugin state save/restore (2026-12-09)
+
+`insertState` returns a live insert's state and `insertSetState` restores it,
+so a plugin can be saved with a project and reopened exactly. The state is a
+hex blob of two length-prefixed halves (component, controller):
+
+- `VstInsert::getState()` collects whichever of `IComponent::getState` and
+  `IEditController::getState` succeed - a single-component plugin often
+  answers one with `kNotImplemented` - and returns empty only if both fail.
+- `VstInsert::setState()` restores the component state, and for a *split*
+  controller also calls `setComponentState` and then `setState`. Calling
+  `setComponentState` on a single-component plugin corrupts its parameters, so
+  it is skipped when controller == component.
+
+Verified by `scripts/test_vst3_midi.py` with the mini plugin, which now has a
+real state: Gain 0.9 is saved, moved to 0.1, and restored to 0.9.
+
+Open: the frontend project schema does not store live-insert VST state yet;
+the engine protocol exposes it.
+
 ## Sample-accurate automation (2026-12-09)
 
 The mixer now evaluates each automation lane at the block start and again at
