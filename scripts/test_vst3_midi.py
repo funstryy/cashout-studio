@@ -145,6 +145,8 @@ def main() -> int:
 
             engine.call(cmd="midiInject", status=0x90, data1=60, data2=100)  # note on
             engine.call(cmd="midiInject", status=0xB0, data1=1, data2=64)    # mod wheel
+            engine.call(cmd="midiInject", status=0x90, data1=60, data2=80)   # same key again
+            engine.call(cmd="midiInject", status=0x80, data1=60, data2=0)    # note off
             engine.call(cmd="midiInject", status=0x80, data1=60, data2=0)    # note off
 
             reply = engine.call(cmd="renderRack", path=str(rendered), seconds=0.2, bpm=120)
@@ -201,6 +203,14 @@ def main() -> int:
         state_ok = restored.get("ok") and gain is not None and abs(float(gain) - 0.9) < 0.01
         print(("PASS: " if state_ok else "FAIL: ") + "plugin state was saved and restored")
         failed = failed or not state_ok
+
+        # Two overlapping notes of the same key must carry different ids, and
+        # each note off must carry the id of the note it ends.
+        ons = [int(value) for value in re.findall(r"noteOn 60 [0-9.]+ 0 @\d+ id (\d+)", received)]
+        offs = [int(value) for value in re.findall(r"noteOff 60 0 @\d+ id (\d+)", received)]
+        ids_ok = len(ons) >= 2 and len(set(ons)) == len(ons) and set(offs) == set(ons) and -1 not in ons
+        print(("PASS: " if ids_ok else "FAIL: ") + "overlapping notes got distinct ids and matching releases")
+        failed = failed or not ids_ok
 
         note_on = re.search(r"noteOn 64 1\.000000 0 @(\d+)", received)
         note_off = re.search(r"noteOff 64 0 @(\d+)", received)

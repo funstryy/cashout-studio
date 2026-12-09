@@ -387,6 +387,21 @@ VocalCompressor 56.2% -> 67.9%.
 
 Still open: per-note expression is not sent.
 
+## Per-note identity (2026-12-09)
+
+Every note on now carries a unique VST3 `noteId` (never -1), and its note off
+carries the same id. A plugin that keys its voices by `noteId` - the VST3 way -
+takes two overlapping notes of the same pitch for one voice while the id is
+-1 for both; LYNX patches the same behaviour in JUCE (fix 14). Held live notes
+are tracked in a fixed array of sounding notes, and pattern notes use the same
+table for their scheduled releases.
+
+Verified by `scripts/test_vst3_midi.py`: two overlapping notes of key 60
+arrive with distinct ids and each note off matches one of them.
+
+Per-note *expression* values are not sent yet: the host can now address a note
+by id, but the project has no expression data or UI to source them from.
+
 ## Plugin state save/restore (2026-12-09)
 
 `insertState` returns a live insert's state and `insertSetState` restores it,

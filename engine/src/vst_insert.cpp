@@ -185,11 +185,14 @@ struct VstInsert::Impl {
         int key{60};
         int offset{0};
         int length{0};
+        int noteId{0};
         float velocity{1.0f};
     };
+    // `remaining` < 0: the note is held until the matching live note off.
     struct SoundingNote {
         int channel{0};
         int key{60};
+        int noteId{0};
         int remaining{0};
     };
     static constexpr int kMaxNoteEvents = 256;
@@ -197,6 +200,15 @@ struct VstInsert::Impl {
     int pendingCount{0};
     SoundingNote sounding[kMaxNoteEvents];
     int soundingCount{0};
+    // A VST3 note is identified by noteId, not just pitch: a plugin that keys
+    // its voices by it takes two overlapping notes of the same key for one
+    // voice if the id is -1 for both. Never 0 or -1.
+    int nextNoteId{1};
+    int allocNoteId() {
+        const int id = nextNoteId++;
+        if (nextNoteId == 0x7fffffff) nextNoteId = 1;
+        return id;
+    }
 
     /** Turns pending pattern notes and expiring held notes into VST3 events
      *  for this block, with their sample offsets. */
@@ -341,24 +353,27 @@ void VstInsert::Impl::collectNoteEvents(std::uint32_t frames) {
         queued[queuedCount].event = event;
         ++queuedCount;
     };
-    auto makeNoteOff = [](int channel, int key, int offset) {
+    auto makeNoteOff = [](int channel, int key, int offset, int noteId) {
         Event event{};
         event.type = Event::kNoteOffEvent;
         event.sampleOffset = offset;
         event.noteOff.channel = static_cast<int16>(channel & 15);
         event.noteOff.pitch = static_cast<int16>(key & 127);
         event.noteOff.velocity = 0.0f;
-        event.noteOff.noteId = -1;
+        event.noteOff.noteId = noteId;
         event.noteOff.tuning = 0.0f;
         return event;
     };
 
-    // Notes already sounding: release the ones that end inside this block.
+    // Notes already sounding: release the ones whose gate ends inside this
+    // block. A negative remaining is a live note waiting for its own off.
     int kept = 0;
     for (int i = 0; i < soundingCount; ++i) {
         SoundingNote note = sounding[i];
-        if (note.remaining < static_cast<int>(frames)) {
-            push(note.remaining, makeNoteOff(note.channel, note.key, note.remaining));
+        if (note.remaining < 0) {
+            sounding[kept++] = note;
+        } else if (note.remaining < static_cast<int>(frames)) {
+            push(note.remaining, makeNoteOff(note.channel, note.key, note.remaining, note.noteId));
         } else {
             note.remaining -= static_cast<int>(frames);
             sounding[kept++] = note;
@@ -376,7 +391,7 @@ void VstInsert::Impl::collectNoteEvents(std::uint32_t frames) {
         event.noteOn.channel = static_cast<int16>(note.channel & 15);
         event.noteOn.pitch = static_cast<int16>(note.key & 127);
         event.noteOn.velocity = note.velocity;
-        event.noteOn.noteId = -1;
+        event.noteOn.noteId = note.noteId;
         event.noteOn.tuning = 0.0f;
         event.noteOn.length = note.length;
         push(offset, event);
@@ -384,9 +399,9 @@ void VstInsert::Impl::collectNoteEvents(std::uint32_t frames) {
         if (note.length <= 0) continue;
         const int end = offset + note.length;
         if (end < static_cast<int>(frames)) {
-            push(end, makeNoteOff(note.channel, note.key, end));
+            push(end, makeNoteOff(note.channel, note.key, end, note.noteId));
         } else if (soundingCount < kMaxNoteEvents) {
-            sounding[soundingCount++] = {note.channel, note.key, end - static_cast<int>(frames)};
+            sounding[soundingCount++] = {note.channel, note.key, note.noteId, end - static_cast<int>(frames)};
         }
     }
     pendingCount = 0;
@@ -615,25 +630,40 @@ void VstInsert::setParameterAt(int index, float value, int sampleOffset) {
 
 void VstInsert::noteOn(int channel, int key, float velocity) {
     auto& impl = *impl_;
+    const int noteId = impl.allocNoteId();
     Event event{};
     event.type = Event::kNoteOnEvent;
     event.noteOn.channel = static_cast<int16>(channel & 15);
     event.noteOn.pitch = static_cast<int16>(key & 127);
     event.noteOn.velocity = velocity;
-    event.noteOn.noteId = -1;
+    event.noteOn.noteId = noteId;
     event.noteOn.tuning = 0.0f;
     event.noteOn.length = 0;
     impl.inputEvents.addEvent(event);
+    // Held until its own note off arrives; the id is what matches them.
+    if (impl.soundingCount < Impl::kMaxNoteEvents) {
+        impl.sounding[impl.soundingCount++] = {channel, key, noteId, -1};
+    }
 }
 
 void VstInsert::noteOff(int channel, int key) {
     auto& impl = *impl_;
+    int noteId = -1;
+    for (int i = 0; i < impl.soundingCount; ++i) {
+        auto& note = impl.sounding[i];
+        if (note.remaining >= 0 || note.channel != channel || note.key != key) continue;
+        noteId = note.noteId;
+        for (int j = i; j + 1 < impl.soundingCount; ++j) impl.sounding[j] = impl.sounding[j + 1];
+        --impl.soundingCount;
+        break;
+    }
     Event event{};
     event.type = Event::kNoteOffEvent;
+    event.sampleOffset = 0;
     event.noteOff.channel = static_cast<int16>(channel & 15);
     event.noteOff.pitch = static_cast<int16>(key & 127);
     event.noteOff.velocity = 0.0f;
-    event.noteOff.noteId = -1;
+    event.noteOff.noteId = noteId;
     event.noteOff.tuning = 0.0f;
     impl.inputEvents.addEvent(event);
 }
@@ -641,7 +671,8 @@ void VstInsert::noteOff(int channel, int key) {
 void VstInsert::noteOnAt(int channel, int key, float velocity, int sampleOffset, int lengthFrames) {
     auto& impl = *impl_;
     if (impl.pendingCount >= Impl::kMaxNoteEvents) return;
-    impl.pendingNotes[impl.pendingCount++] = {channel, key, sampleOffset, lengthFrames, velocity};
+    impl.pendingNotes[impl.pendingCount++] =
+        {channel, key, sampleOffset, lengthFrames, impl.allocNoteId(), velocity};
 }
 
 void VstInsert::controlChange(int channel, int controller, float value) {
