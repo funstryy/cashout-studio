@@ -17,6 +17,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as pluginsApi from '../../api/plugins'
 import type { InstalledPlugin, PluginParameter } from '../../api/plugins'
+import DawDialog from '../shared/daw/DawDialog.vue'
+import DawButton from '../shared/daw/DawButton.vue'
 
 const props = defineProps<{
   trackTitle: string
@@ -185,15 +187,12 @@ onBeforeUnmount(() => window.clearTimeout(pollTimer))
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" @click.self="emit('close')">
-    <div class="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-border bg-panel">
-      <header class="flex items-center justify-between border-b border-border px-4 py-3">
-        <div>
-          <h2 class="text-sm font-semibold text-text">{{ t('plugins.title') }}</h2>
-          <p class="text-xs text-text-dim">{{ t('plugins.onTrack', { track: trackTitle }) }}</p>
-        </div>
-        <button type="button" class="text-text-dim hover:text-text" @click="emit('close')">✕</button>
-      </header>
+  <DawDialog
+    :title="t('plugins.title')"
+    :subtitle="t('plugins.onTrack', { track: trackTitle })"
+    width="980px"
+    @close="emit('close')"
+  >
 
       <p v-if="!hostAvailable" class="border-b border-status-failed/30 bg-status-failed/10 px-4 py-2 text-xs text-status-failed">
         {{ t('plugins.hostMissing') }}
@@ -235,22 +234,19 @@ onBeforeUnmount(() => window.clearTimeout(pollTimer))
               </p>
 
               <div class="mt-4 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  class="rounded-lg border border-accent1/60 bg-accent1/10 px-4 py-2 text-sm font-medium text-text disabled:opacity-50"
+                <DawButton
+                  variant="primary"
                   :disabled="!hostAvailable || editorOpen"
                   @click="openEditor"
                 >
                   {{ editorOpen ? t('plugins.editorOpen') : t('plugins.openEditor') }}
-                </button>
-                <button
+                </DawButton>
+                <DawButton
                   v-if="editorOpen"
-                  type="button"
-                  class="rounded-lg border border-border px-3 py-2 text-xs text-text-dim hover:text-text"
                   @click="forceCloseEditor"
                 >
                   {{ t('plugins.forceClose') }}
-                </button>
+                </DawButton>
                 <span v-else-if="stateSaved" class="text-xs text-status-done">{{ t('plugins.settingsSaved') }}</span>
                 <span v-else class="text-xs text-text-dim">{{ t('plugins.noSettingsYet') }}</span>
               </div>
@@ -262,13 +258,9 @@ onBeforeUnmount(() => window.clearTimeout(pollTimer))
               </p>
 
               <div v-if="description.parameters?.length" class="mt-5 border-t border-border pt-3">
-                <button
-                  type="button"
-                  class="text-xs text-text-dim underline-offset-2 hover:text-text hover:underline"
-                  @click="showGenericEditor = !showGenericEditor"
-                >
+                <DawButton variant="ghost" @click="showGenericEditor = !showGenericEditor">
                   {{ showGenericEditor ? t('plugins.hideGeneric') : t('plugins.showGeneric') }}
-                </button>
+                </DawButton>
                 <template v-if="showGenericEditor">
                   <p class="mt-2 text-[11px] text-text-dim">{{ t('plugins.genericNote') }}</p>
                   <div class="mt-3 space-y-3">
@@ -288,14 +280,14 @@ onBeforeUnmount(() => window.clearTimeout(pollTimer))
               </div>
               <p v-else class="mt-5 text-xs text-text-dim">{{ t('plugins.noParams') }}</p>
 
-              <button
-                type="button"
-                class="accent-gradient mt-5 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              <DawButton
+                variant="primary"
+                class="mt-5"
                 :disabled="!hostAvailable || editorOpen"
                 @click="apply"
               >
                 {{ t('plugins.apply') }}
-              </button>
+              </DawButton>
               <p class="mt-2 text-[11px] text-text-dim">{{ t('plugins.printNote') }}</p>
             </template>
             <p v-else class="whitespace-pre-line rounded-lg bg-status-failed/10 p-3 text-xs text-status-failed">
@@ -304,6 +296,5 @@ onBeforeUnmount(() => window.clearTimeout(pollTimer))
           </template>
         </div>
       </div>
-    </div>
-  </div>
+  </DawDialog>
 </template>
