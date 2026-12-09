@@ -150,6 +150,8 @@ struct MixerSnapshot {
     int rackStep{0};
     int rackTotalSteps{0};
     int rackVoices{0};
+    /** The shared automation/recording clock, in seconds. */
+    double transportSeconds{0.0};
 };
 
 class Mixer {
@@ -167,6 +169,13 @@ public:
     void prepare(double sampleRate, std::uint32_t maxFrames);
     bool prepared() const { return prepared_; }
 
+    // Live MIDI performance, called on the audio thread from the device
+    // callback's MIDI drain. They only touch the sequencer's instruments.
+    void liveNoteOn(int channel, int key, float velocity) { sequencer_.liveNoteOn(channel, key, velocity); }
+    void liveNoteOff(int channel, int key) { sequencer_.liveNoteOff(channel, key); }
+    void liveParameter(int channel, int parameter, float value) { sequencer_.liveParameter(channel, parameter, value); }
+    void panic() { sequencer_.panic(); }
+
     MixerSnapshot snapshot() const;
     void trackPeaks(int track, float& left, float& right) const;
 
@@ -183,8 +192,9 @@ private:
 
     AutomationState automation_;
     /** Seconds on the project clock. Advanced while anything plays, reset
-     *  when a pattern starts or the transport is seeked. */
-    double transportSeconds_{0.0};
+     *  when a pattern starts or the transport is seeked. Atomic because the
+     *  control thread reads it through snapshot(). */
+    std::atomic<double> transportSeconds_{0.0};
 
     TrackState tracks_[kMaxTracks];
     ClipState clips_[kMaxClips];

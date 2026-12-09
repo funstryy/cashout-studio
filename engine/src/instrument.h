@@ -37,7 +37,9 @@ enum InstrumentParam : int {
     ParamFilterType = 9, // 0 low-pass, 1 high-pass, 2 band-pass
     ParamGain = 10,
     ParamPitch = 11,     // sampler: semitones
-    ParamCount = 12,
+    ParamPitchBend = 12, // -1..1, ±2 semitones on the synth
+    ParamModulation = 13, // 0..1, opens the synth filter
+    ParamCount = 14,
 };
 
 // Everything an instrument needs to be rebuilt from a project. Plain data, so

@@ -263,7 +263,8 @@ public:
     }
 
     void render(float* left, float* right, std::uint32_t frames, float gainL, float gainR) override {
-        const float f = frequencyCoefficient();
+        const float pitchFactor = std::pow(2.0f, pitchBend_ * 2.0f / 12.0f);
+        const float f = frequencyCoefficient(cutoff_ + modulation_ * 5000.0f);
         const float q = damping();
 
         for (auto& voice : voices_) {
@@ -275,9 +276,9 @@ public:
                 const float sample =
                     (oscillator(waveform_, static_cast<float>(voice.phase1)) +
                      oscillator(waveform_, static_cast<float>(voice.phase2))) * 0.5f;
-                voice.phase1 += voice.inc1;
+                voice.phase1 += voice.inc1 * pitchFactor;
                 if (voice.phase1 >= 1.0) voice.phase1 -= 1.0;
-                voice.phase2 += voice.inc2;
+                voice.phase2 += voice.inc2 * pitchFactor;
                 if (voice.phase2 >= 1.0) voice.phase2 -= 1.0;
 
                 const float filtered = voice.filter.process(sample, f, q, filterType_);
@@ -304,6 +305,8 @@ public:
             case ParamResonance: resonance_ = (std::max)(0.0f, (std::min)(1.0f, value)); break;
             case ParamFilterType: filterType_ = (std::max)(0, (std::min)(2, static_cast<int>(value))); break;
             case ParamGain: gain_ = (std::max)(0.0f, value); break;
+            case ParamPitchBend: pitchBend_ = (std::max)(-1.0f, (std::min)(1.0f, value)); break;
+            case ParamModulation: modulation_ = (std::max)(0.0f, (std::min)(1.0f, value)); break;
             default: break;
         }
         // Envelope changes reach the voices that are already sounding.
@@ -364,8 +367,8 @@ public:
     }
 
 private:
-    float frequencyCoefficient() const {
-        const float normalized = (std::max)(20.0f, (std::min)(static_cast<float>(sampleRate_ * 0.45), cutoff_));
+    float frequencyCoefficient(float cutoff) const {
+        const float normalized = (std::max)(20.0f, (std::min)(static_cast<float>(sampleRate_ * 0.45), cutoff));
         return (std::min)(0.9f, 2.0f * static_cast<float>(std::sin(kPi * normalized / sampleRate_)));
     }
     float damping() const {
@@ -382,6 +385,8 @@ private:
     float cutoff_{4000.0f}, resonance_{0.7f};
     int filterType_{0};
     float gain_{0.7f};
+    float pitchBend_{0.0f};
+    float modulation_{0.0f};
     double sampleRate_{48000.0};
 };
 

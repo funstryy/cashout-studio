@@ -404,3 +404,51 @@ async def render_rack_route(payload: dict = Body(...)):
         raise HTTPException(status_code=503, detail=str(exc)) from None
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+# -- native MIDI ---------------------------------------------------------
+# Thin wrappers over the engine's MIDI commands. The device is opened by the
+# engine (WinMM), so the browser is not part of the MIDI path.
+
+@router.get("/midi/devices")
+async def midi_devices():
+    return _call(cmd="midiDevices")
+
+
+@router.get("/midi/status")
+async def midi_status():
+    return _call(cmd="midiStatus")
+
+
+@router.post("/midi/open")
+async def midi_open(payload: dict = Body(...)):
+    return _call(cmd="midiOpen", device=int(payload.get("device") or 0))
+
+
+@router.post("/midi/close")
+async def midi_close():
+    return _call(cmd="midiClose")
+
+
+@router.post("/midi/route")
+async def midi_route(payload: dict = Body(...)):
+    return _call(
+        cmd="midiRoute",
+        channel=int(payload.get("channel") or 0),
+        monitor=bool(payload.get("monitor", True)),
+    )
+
+
+@router.post("/midi/record")
+async def midi_record(payload: dict = Body(...)):
+    return _call(cmd="midiRecord", record=bool(payload.get("record", False)))
+
+
+@router.get("/midi/take")
+async def midi_take():
+    return _call(cmd="midiTake")
+
+
+@router.post("/midi/panic")
+async def midi_panic():
+    return _call(cmd="midiPanic")

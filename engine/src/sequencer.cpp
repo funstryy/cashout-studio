@@ -82,6 +82,30 @@ void Sequencer::setPlaying(bool playing) {
     if (playing && !was) positionSteps_ = 0.0;
 }
 
+void Sequencer::liveNoteOn(int channel, int key, float velocity) {
+    if (channel < 0 || channel >= kMaxRackChannels) return;
+    auto& state = channels_[channel];
+    if (state.instrument == nullptr || !state.enabled) return;
+    // No length: the note lasts until note-off, like a key held down.
+    state.instrument->noteOn(key, velocity, 0, 0);
+}
+
+void Sequencer::liveNoteOff(int channel, int key) {
+    if (channel < 0 || channel >= kMaxRackChannels) return;
+    if (channels_[channel].instrument != nullptr) channels_[channel].instrument->noteOff(key);
+}
+
+void Sequencer::liveParameter(int channel, int parameter, float value) {
+    if (channel < 0 || channel >= kMaxRackChannels) return;
+    if (channels_[channel].instrument != nullptr) channels_[channel].instrument->setParameter(parameter, value);
+}
+
+void Sequencer::panic() {
+    for (auto& channel : channels_) {
+        if (channel.instrument != nullptr) channel.instrument->allNotesOff();
+    }
+}
+
 void Sequencer::trigger(const PatternNote& note, std::uint32_t offset, double stepFrames) {
     const auto& channel = channels_[note.channel];
     if (channel.instrument == nullptr || !channel.enabled) return;

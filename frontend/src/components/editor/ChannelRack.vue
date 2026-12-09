@@ -28,9 +28,8 @@ import {
   startRack,
 } from '../../audio/channelRack'
 import { channelMode, channelNotes } from '../../audio/timelineTypes'
-import { MIDI_SUSTAIN_CONTROLLER, MidiRecorder } from '../../audio/midiInput'
-import type { MidiEvent } from '../../audio/midiInput'
-import { useMidiInput } from '../../composables/useMidiInput'
+import { useNativeMidi } from '../../composables/useNativeMidi'
+import { quantizeNotes, secondsToSteps } from '../../audio/midiQuantize'
 import PianoRoll from './PianoRoll.vue'
 import type { RackHandle } from '../../audio/channelRack'
 import type { ChannelRack, RackChannel } from '../../audio/timelineTypes'
@@ -123,92 +122,69 @@ function onPatternColor() {
   emit('change')
 }
 
-// ─────────────────────────── MIDI input ───────────────────────────
+// ── MIDI input (native) ──
 //
-// A connected keyboard plays the channel that is open in the roll (or the
-// first channel), and can record straight into its pattern. Held notes are
-// always releasable: stopping, switching device or unmounting panics first.
-const midiRecorder = new MidiRecorder(0.25)
-const midiRecording = ref(false)
-const midiMonitoring = ref(true)
-const monitorSources = new Map<number, AudioBufferSourceNode>()
-
+// The engine (WinMM) owns the device; this only drives it through Cashout's
+// backend. Recorded notes arrive on the project clock and are converted to
+// steps here.
 const {
-  supported: midiSupported,
-  inputs: midiInputs,
+  devices: midiDevices,
   selected: midiSelected,
   status: midiStatus,
-  start: startMidi,
-  select: selectMidi,
-} = useMidiInput(onMidiEvent, midiPanic)
+  recording: midiRecording,
+  monitor: midiMonitor,
+  refreshDevices: refreshMidiDevices,
+  openDevice: openMidiDevice,
+  route: routeMidi,
+  setMonitor: setMidiMonitor,
+  startRecording: startMidiRecording,
+  stopRecording: stopMidiRecording,
+  panic: midiPanic,
+} = useNativeMidi()
 
-function midiStep(): number {
-  return playing.value && currentStep.value >= 0 ? currentStep.value : 0
+async function ensureMidi(): Promise<boolean> {
+  if (midiStatus.value?.open) return true
+  await refreshMidiDevices()
+  if (midiSelected.value < 0) return false
+  await openMidiDevice()
+  return Boolean(midiStatus.value?.open)
 }
 
-function monitorOn(note: number, velocity: number) {
-  const target = rollChannel.value ?? props.rack.channels[0]
-  const buffer = target ? props.buffers.get(target.sourceUrl) : undefined
-  if (!target || !buffer) return
-  const ctx = getSharedAudioCtx()
-  const source = ctx.createBufferSource()
-  source.buffer = buffer
-  source.playbackRate.value = Math.pow(2, (note - 60) / 12)
-  const gain = ctx.createGain()
-  gain.gain.value = Math.max(0.05, Math.min(1, velocity)) * 0.8
-  source.connect(gain).connect(ctx.destination)
-  source.onended = () => {
-    if (monitorSources.get(note) === source) monitorSources.delete(note)
-    source.disconnect()
-  }
-  monitorSources.get(note)?.stop()
-  monitorSources.set(note, source)
-  source.start()
+function onMidiDevice(event: Event): void {
+  midiSelected.value = Number((event.target as HTMLSelectElement).value)
 }
 
-function monitorOff(note: number) {
-  const source = monitorSources.get(note)
-  if (!source) return
-  try { source.stop() } catch { /* already ended */ }
-  monitorSources.delete(note)
-}
-
-function onMidiEvent(event: MidiEvent) {
-  if (event.type === 'cc') {
-    if (event.controller === MIDI_SUSTAIN_CONTROLLER && midiRecording.value) {
-      midiRecorder.setSustain((event.value ?? 0) >= 0.5, midiStep())
-    }
+async function toggleMidiRecord(): Promise<void> {
+  if (midiRecording.value) {
+    await finishMidiRecording()
     return
   }
-  if (event.type !== 'noteOn' && event.type !== 'noteOff') return
-  const note = event.note ?? 60
-  if (event.type === 'noteOn') {
-    if (midiMonitoring.value) monitorOn(note, event.velocity ?? 1)
-    if (midiRecording.value) midiRecorder.noteOn(note, event.velocity ?? 1, midiStep())
-  } else {
-    monitorOff(note)
-    if (midiRecording.value) midiRecorder.noteOff(note, midiStep())
-  }
+  const target = rollChannel.value ?? props.rack.channels[0]
+  if (!target) return
+  if (!(await ensureMidi())) return
+  if (!rollChannel.value) openRoll(target.id)
+  await routeMidi(props.rack.channels.indexOf(target))
+  await startMidiRecording()
+  if (!playing.value) play()
 }
 
-/** Releases everything, wherever it was started from. */
-function midiPanic() {
-  if (midiRecording.value) finishMidiRecording()
-  midiRecorder.allNotesOff(midiStep())
-  for (const note of [...monitorSources.keys()]) monitorOff(note)
-}
-
-function finishMidiRecording() {
-  midiRecording.value = false
-  midiRecorder.allNotesOff(midiStep())
-  const recorded = midiRecorder.take()
+async function finishMidiRecording(): Promise<void> {
+  const recorded = await stopMidiRecording()
   const target = rollChannel.value ?? props.rack.channels[0]
   if (!target || !recorded.length) return
+  const notes = quantizeNotes(
+    recorded.map((note) => ({
+      ...note,
+      start: secondsToSteps(note.start, props.bpm, props.rack.stepsPerBar),
+      length: secondsToSteps(note.length, props.bpm, props.rack.stepsPerBar),
+    })),
+    0.25,
+  )
   if (!target.notes) target.notes = []
   target.mode = 'notes'
-  for (const note of recorded) {
+  for (const note of notes) {
     target.notes.push({
-      id: note.id,
+      id: crypto.randomUUID(),
       start: note.start,
       length: note.length,
       key: note.key,
@@ -218,15 +194,8 @@ function finishMidiRecording() {
   changed()
 }
 
-function toggleMidiRecord() {
-  if (midiRecording.value) {
-    finishMidiRecording()
-    return
-  }
-  if (!props.rack.channels.length) return
-  if (!rollChannel.value && props.rack.channels[0]) openRoll(props.rack.channels[0].id)
-  midiRecording.value = true
-  if (!playing.value) play()
+async function onMidiPanic(): Promise<void> {
+  await midiPanic()
 }
 
 const totalSteps = computed(() => rackTotalSteps(props.rack))
@@ -242,7 +211,7 @@ function isBarStart(index: number): boolean {
 }
 
 function stop() {
-  midiPanic()
+  void midiPanic()
   handle?.stop()
   handle = null
   playing.value = false
@@ -480,35 +449,32 @@ defineExpose({ stop, openRoll })
         <span class="w-7 text-right text-[10px] tabular-nums text-text-faint">{{ Math.round((rack.swing ?? 0) * 100) }}%</span>
       </label>
 
-      <!-- MIDI input: device, monitoring and recording into the open pattern. -->
+      <!-- MIDI input: native device, monitoring, recording, panic. -->
       <div
-        v-if="midiSupported"
+        v-if="nativeAvailable"
         class="flex items-center gap-1 rounded border border-border bg-panel-2/60 px-1.5 py-0.5 text-[10px] text-text-dim"
       >
         <span
           class="led h-[5px] w-[5px]"
-          :class="midiStatus === 'connected'
-            ? 'bg-status-done text-status-done'
-            : midiStatus === 'error'
-              ? 'bg-status-failed text-status-failed'
-              : 'bg-panel-3 text-transparent'"
+          :class="midiStatus?.open ? 'bg-status-done text-status-done' : 'bg-panel-3 text-transparent'"
         ></span>
         <select
-          v-if="midiInputs.length"
+          v-if="midiDevices.length"
           :value="midiSelected"
           class="max-w-32 rounded bg-panel px-1 py-0.5 text-[10px] text-text"
           :title="t('rack.midiDevice')"
-          @change="selectMidi(($event.target as HTMLSelectElement).value)"
+          @change="onMidiDevice"
         >
-          <option v-for="device in midiInputs" :key="device.id" :value="device.id">{{ device.name }}</option>
+          <option v-for="device in midiDevices" :key="device.index" :value="device.index">{{ device.name }}</option>
         </select>
-        <button v-else type="button" class="key px-1 text-[10px]" @click="startMidi">MIDI</button>
+        <button v-else type="button" class="key px-1 text-[10px]" @click="refreshMidiDevices">MIDI</button>
+        <button type="button" class="key px-1 text-[10px]" :title="t('rack.midiDevice')" @click="openMidiDevice">⏻</button>
         <button
           type="button"
           class="key px-1 text-[10px]"
-          :class="midiMonitoring ? 'key-on' : ''"
+          :class="midiMonitor ? 'key-on' : ''"
           :title="t('rack.midiMonitor')"
-          @click="midiMonitoring = !midiMonitoring"
+          @click="setMidiMonitor(!midiMonitor)"
         >MON</button>
         <button
           type="button"
@@ -518,10 +484,11 @@ defineExpose({ stop, openRoll })
           :title="t('rack.midiRecord')"
           @click="toggleMidiRecord"
         >REC</button>
+        <button type="button" class="key px-1 text-[10px]" :title="t('rack.midiPanic')" @click="onMidiPanic">■</button>
       </div>
-      <span v-else-if="midiStatus === 'unsupported'" class="text-[9px] text-text-faint">{{ t('rack.midiUnsupported') }}</span>
+      <span v-else class="text-[9px] text-text-faint">{{ t('rack.midiUnsupported') }}</span>
 
-      <div class="ml-auto flex items-center gap-2">
+<div class="ml-auto flex items-center gap-2">
         <label class="flex items-center gap-1 text-xs text-text-dim">
           {{ t('rack.repeats') }}
           <input

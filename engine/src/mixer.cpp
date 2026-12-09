@@ -131,13 +131,13 @@ void Mixer::drainCommands() {
                 const bool was = playing_.load(std::memory_order_acquire);
                 playing_.store(command.flagA, std::memory_order_release);
                 if (command.flagA && !was) {
-                    transportSeconds_ = static_cast<double>(position_.load(std::memory_order_acquire)) / sampleRate_;
+                    transportSeconds_.store(static_cast<double>(position_.load(std::memory_order_acquire)) / sampleRate_, std::memory_order_relaxed);
                 }
                 break;
             }
             case CommandType::Seek: {
                 position_.store(command.startFrame, std::memory_order_release);
-                transportSeconds_ = static_cast<double>(command.startFrame) / sampleRate_;
+                transportSeconds_.store(static_cast<double>(command.startFrame) / sampleRate_, std::memory_order_relaxed);
                 break;
             }
             case CommandType::SetLoop: {
@@ -176,7 +176,7 @@ void Mixer::drainCommands() {
                 const bool was = sequencer_.playing();
                 sequencer_.setPlaying(command.flagA);
                 // A pattern starts at the top, so automation does too.
-                if (command.flagA && !was) transportSeconds_ = 0.0;
+                if (command.flagA && !was) transportSeconds_.store(0.0, std::memory_order_relaxed);
                 break;
             }
             case CommandType::RackParam: {
@@ -328,7 +328,7 @@ void Mixer::render(float* out, std::uint32_t frames, int channels) {
     // so a parameter change applies to the whole block it belongs to. The
     // clock is shared by song and pattern playback, so it is deterministic
     // whichever one is running.
-    applyAutomation(transportSeconds_);
+    applyAutomation(transportSeconds_.load(std::memory_order_relaxed));
 
     // Clear only the tracks that could be written this block. Clearing all
     // 128 every time costs more than the clips do at small buffer sizes.
@@ -459,7 +459,7 @@ void Mixer::render(float* out, std::uint32_t frames, int channels) {
 
     // One clock for automation, advanced by whichever transport is moving.
     if (playing || sequencer_.playing()) {
-        transportSeconds_ += static_cast<double>(frames) / sampleRate_;
+        transportSeconds_.store(transportSeconds_.load(std::memory_order_relaxed) + static_cast<double>(frames) / sampleRate_, std::memory_order_relaxed);
     }
 }
 
@@ -478,6 +478,7 @@ MixerSnapshot Mixer::snapshot() const {
     s.rackStep = sequencer_.currentStep();
     s.rackTotalSteps = sequencer_.totalSteps();
     s.rackVoices = sequencer_.activeVoices();
+    s.transportSeconds = transportSeconds_.load(std::memory_order_relaxed);
     return s;
 }
 

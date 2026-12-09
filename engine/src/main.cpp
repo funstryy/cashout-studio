@@ -18,6 +18,7 @@
 #include <objbase.h>
 
 #include <atomic>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -31,6 +32,7 @@
 #include "flp_import.h"
 #include "instrument.h"
 #include "effects.h"
+#include "midi_input.h"
 #include "dsp.h"
 #include "mastering.h"
 #include "mixer.h"
@@ -62,6 +64,21 @@ private:
 
     std::string describeStatus();
     std::string commitCapture(const json::Object& request);
+    /** Drains native MIDI into the sequencer. Audio thread; no allocation. */
+    void drainMidi();
+
+    // One recorded note, queued by the audio thread for the control side.
+    struct RecordedNote {
+        int key{60};
+        double start{0.0};
+        double length{0.0};
+        float velocity{1.0f};
+    };
+    struct PendingNote {
+        bool active{false};
+        double start{0.0};
+        float velocity{1.0f};
+    };
 
     // Everything the audio thread is allowed to read lives here, owned by
     // this thread and never mutated once published.
@@ -79,6 +96,19 @@ private:
     AudioDevice device_;
     Mixer mixer_;
     std::int64_t nextClipId_{1};
+
+    // Native MIDI: the driver pushes into midi_, the audio thread drains it.
+    MidiInput midi_;
+    std::atomic<int> midiChannel_{0};
+    std::atomic<bool> midiMonitor_{true};
+    std::atomic<bool> midiRecord_{false};
+    std::atomic<bool> midiPanic_{false};
+    // Audio-thread-owned recording state.
+    PendingNote pending_[128];
+    bool sustainDown_{false};
+    bool sustained_[128]{};
+    // Audio thread produces, the control thread consumes in midiTake.
+    SpscQueue<RecordedNote, 1024> recordedMidi_;
 };
 
 void writeAnalysis(json::Writer& w, const char* key, const Analysis& analysis) {
@@ -222,6 +252,89 @@ std::string Engine::commitCapture(const json::Object& request) {
     return w.str();
 }
 
+void Engine::drainMidi() {
+    const double now = mixer_.snapshot().transportSeconds;
+    const int channel = midiChannel_.load(std::memory_order_relaxed);
+    const bool monitor = midiMonitor_.load(std::memory_order_relaxed);
+    const bool record = midiRecord_.load(std::memory_order_relaxed);
+
+    auto closePending = [&](int key) {
+        auto& pending = pending_[key & 127];
+        if (!pending.active) return;
+        if (record) {
+            RecordedNote recorded;
+            recorded.key = key;
+            recorded.start = pending.start;
+            recorded.length = (std::max)(0.01, now - pending.start);
+            recorded.velocity = pending.velocity;
+            recordedMidi_.push(recorded);
+        }
+        pending.active = false;
+    };
+
+    auto panic = [&]() {
+        for (int key = 0; key < 128; ++key) {
+            closePending(key);
+            sustained_[key] = false;
+        }
+        sustainDown_ = false;
+        mixer_.panic();
+    };
+
+    if (midiPanic_.exchange(false, std::memory_order_relaxed)) panic();
+
+    RawMidi raw;
+    while (midi_.pop(raw)) {
+        if (raw.status == 0xFF) { // the device disappeared
+            panic();
+            continue;
+        }
+        MidiEvent event;
+        if (!parseMidi(raw, event)) continue;
+        switch (event.type) {
+            case MidiEvent::NoteOn:
+                if (monitor) mixer_.liveNoteOn(channel, event.note, event.value);
+                if (record) {
+                    closePending(event.note); // a repeat before the note-off
+                    auto& pending = pending_[event.note & 127];
+                    pending.active = true;
+                    pending.start = now;
+                    pending.velocity = event.value;
+                }
+                break;
+            case MidiEvent::NoteOff:
+                if (sustainDown_) {
+                    sustained_[event.note & 127] = true;
+                } else {
+                    if (monitor) mixer_.liveNoteOff(channel, event.note);
+                    closePending(event.note);
+                }
+                break;
+            case MidiEvent::ControlChange:
+                if (event.controller == 64) { // sustain pedal
+                    const bool down = event.value >= 0.5f;
+                    if (sustainDown_ && !down) {
+                        for (int key = 0; key < 128; ++key) {
+                            if (!sustained_[key]) continue;
+                            if (monitor) mixer_.liveNoteOff(channel, key);
+                            closePending(key);
+                            sustained_[key] = false;
+                        }
+                    }
+                    sustainDown_ = down;
+                } else if (event.controller == 1 && monitor) { // modulation wheel
+                    mixer_.liveParameter(channel, ParamModulation, event.value);
+                }
+                break;
+            case MidiEvent::PitchBend:
+                if (monitor) mixer_.liveParameter(channel, ParamPitchBend, event.value);
+                break;
+            default:
+                break;
+        }
+    }
+}
+
 std::string Engine::handle(const std::string& line) {
     json::Object request;
     if (!json::parseObject(line, request)) return reply(false, "not a JSON object");
@@ -295,6 +408,7 @@ std::string Engine::handle(const std::string& line) {
 
         std::string error;
         if (!device_.open(config, [this](float* out, std::uint32_t f, int c) {
+                drainMidi();
                 mixer_.render(out, f, c);
             }, error)) {
             return reply(false, error);
@@ -636,6 +750,10 @@ std::string Engine::handle(const std::string& line) {
         std::vector<float> all;
         all.reserve(static_cast<std::size_t>(blocks) * block * 2);
         for (int b = 0; b < blocks; ++b) {
+            // The same MIDI drain the device callback runs: injected or queued
+            // events are processed in the offline path too, so a render is a
+            // faithful test of routing and recording.
+            drainMidi();
             mixer_.render(interleaved.data(), block, 2);
             all.insert(all.end(), interleaved.begin(), interleaved.end());
         }
@@ -646,6 +764,90 @@ std::string Engine::handle(const std::string& line) {
         json::Writer w;
         w.openObject().field("ok", true).field("path", path).field("seconds", seconds).closeObject();
         return w.str();
+    }
+
+    // ── native MIDI ─────────────────────────────────────────────────────
+    if (cmd == "midiDevices") {
+        json::Writer w;
+        w.openObject().field("ok", true).openArray("devices");
+        for (const auto& info : midi_.devices()) {
+            w.openObject()
+                .field("index", static_cast<long long>(info.index))
+                .field("name", info.name)
+                .closeObject();
+        }
+        w.closeArray().closeObject();
+        return w.str();
+    }
+
+    if (cmd == "midiOpen") {
+        std::string error;
+        if (!midi_.open(static_cast<int>(integer("device", 0)), error)) return reply(false, error);
+        return reply(true);
+    }
+
+    if (cmd == "midiClose") {
+        midi_.close();
+        midiPanic_.store(true, std::memory_order_relaxed);
+        return reply(true);
+    }
+
+    if (cmd == "midiStatus") {
+        json::Writer w;
+        w.openObject()
+            .field("ok", true)
+            .field("open", midi_.isOpen())
+            .field("device", static_cast<long long>(midi_.device()))
+            .field("name", midi_.name())
+            .field("channel", static_cast<long long>(midiChannel_.load()))
+            .field("monitor", midiMonitor_.load())
+            .field("record", midiRecord_.load())
+            .field("dropped", static_cast<long long>(midi_.dropped()))
+            .closeObject();
+        return w.str();
+    }
+
+    if (cmd == "midiRoute") {
+        midiChannel_.store(static_cast<int>(integer("channel", 0)), std::memory_order_relaxed);
+        midiMonitor_.store(flag("monitor", true), std::memory_order_relaxed);
+        return reply(true);
+    }
+
+    if (cmd == "midiRecord") {
+        midiRecord_.store(flag("record", false), std::memory_order_relaxed);
+        return reply(true);
+    }
+
+    if (cmd == "midiPanic") {
+        midiPanic_.store(true, std::memory_order_relaxed);
+        return reply(true);
+    }
+
+    if (cmd == "midiTake") {
+        // Recorded notes are queued by the audio thread and drained here, on
+        // the control thread; the queue is the only shared state.
+        json::Writer w;
+        w.openObject().field("ok", true).openArray("notes");
+        RecordedNote note;
+        while (recordedMidi_.pop(note)) {
+            w.openObject()
+                .field("key", static_cast<long long>(note.key))
+                .field("start", note.start)
+                .field("length", note.length)
+                .field("velocity", static_cast<double>(note.velocity))
+                .closeObject();
+        }
+        w.closeArray().closeObject();
+        return w.str();
+    }
+
+    if (cmd == "midiInject") {
+        // Deterministic test source: same queue as the hardware driver.
+        midi_.inject(
+            static_cast<std::uint8_t>(integer("status", 0x90)),
+            static_cast<std::uint8_t>(integer("data1", 60)),
+            static_cast<std::uint8_t>(integer("data2", 100)));
+        return reply(true);
     }
 
     if (cmd == "meters") {

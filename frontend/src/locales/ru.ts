@@ -342,6 +342,7 @@ export default {
     midiDevice: 'MIDI-устройство ввода',
     midiMonitor: 'Слышать ноты с MIDI-клавиатуры',
     midiRecord: 'Записывать MIDI в открытый паттерн',
+    midiPanic: 'Снять все ноты',
     midiUnsupported: 'MIDI-ввод недоступен в этом окне',
     patterns: 'Паттерны',
     renamePattern: 'Название паттерна',

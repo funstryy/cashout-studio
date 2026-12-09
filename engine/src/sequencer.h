@@ -50,6 +50,12 @@ public:
     void configure(int stepsPerBar, int bars, double swing);
     void setPlaying(bool playing);
 
+    // ── live performance (audio thread: called while draining MIDI) ──
+    void liveNoteOn(int channel, int key, float velocity);
+    void liveNoteOff(int channel, int key);
+    void liveParameter(int channel, int parameter, float value);
+    void panic();
+
     // ── audio thread ──
     void render(std::uint32_t frames, float* const* scratch, double tempo);
 

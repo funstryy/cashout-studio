@@ -342,6 +342,7 @@ export default {
     midiDevice: 'MIDI input device',
     midiMonitor: 'Hear notes played on the MIDI keyboard',
     midiRecord: 'Record MIDI into the open pattern',
+    midiPanic: 'All notes off',
     midiUnsupported: 'MIDI input is not available in this window',
     patterns: 'Patterns',
     renamePattern: 'Pattern name',

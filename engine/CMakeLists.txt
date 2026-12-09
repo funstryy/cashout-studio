@@ -16,10 +16,15 @@ add_library(cashout_audio STATIC
     src/sequencer.cpp
     src/instrument.cpp
     src/effects.cpp
+    src/midi_input.cpp
     src/wav.cpp
     src/dsp.cpp
 )
 target_include_directories(cashout_audio PUBLIC src)
+# WinMM is the native MIDI device API; nothing else in the DAW depends on it.
+if(WIN32)
+    target_link_libraries(cashout_audio PUBLIC winmm)
+endif()
 
 add_executable(cashout_engine
     src/main.cpp

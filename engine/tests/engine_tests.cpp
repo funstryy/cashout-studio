@@ -12,6 +12,7 @@
 #include "instrument.h"
 #include "effects.h"
 #include "automation.h"
+#include "midi_input.h"
 
 using namespace cashout;
 
@@ -586,6 +587,78 @@ int main() {
         const double fixedLate = rms(fixed, 1.2, 1.5);
         CHECK(automatedLate > automatedEarly * 1.3);  // the filter opened
         CHECK(fixedLate < fixedEarly * 1.3);           // and does not without automation
+    }
+
+    // ── 21. MIDI parsing and the driver queue ──────────────────────────
+    {
+        MidiEvent event;
+        CHECK(parseMidi({0x90, 60, 100}, event) && event.type == MidiEvent::NoteOn && event.note == 60);
+        CHECK(parseMidi({0x90, 60, 0}, event) && event.type == MidiEvent::NoteOff);
+        CHECK(parseMidi({0xB0, 64, 127}, event) && event.type == MidiEvent::ControlChange && event.controller == 64);
+        CHECK(parseMidi({0xE0, 0x7F, 0x7F}, event) && event.type == MidiEvent::PitchBend && event.value > 0.99f);
+        CHECK(!parseMidi({0xF8, 0, 0}, event));
+
+        MidiInput input;
+        input.inject(0x90, 61, 99);
+        RawMidi raw;
+        CHECK(input.pop(raw));
+        CHECK(raw.status == 0x90 && raw.data1 == 61 && raw.data2 == 99);
+        CHECK(!input.pop(raw));
+
+        // The queue is bounded and never blocks: overflow is counted.
+        for (int i = 0; i < 1100; ++i) input.inject(0x80, 60, 0);
+        CHECK(input.dropped() > 0);
+        int drained = 0;
+        while (input.pop(raw)) ++drained;
+        CHECK(drained == 1024);
+    }
+
+    // ── 22. live MIDI notes reach the native synth ─────────────────────
+    {
+        auto mixerOwner = std::make_unique<Mixer>();
+        Mixer& mixer = *mixerOwner;
+        mixer.prepare(kRate, kBlock);
+        post(mixer, synthCommand(0, 0, 2, 8000.0f, 0.02f));
+        render(mixer, 1); // drain the setup command
+
+        mixer.liveNoteOn(0, 60, 1.0f);
+        const auto held = render(mixer, 40);
+        CHECK(rms(held, 0.01, 0.2) > 0.01);
+
+        mixer.liveNoteOff(0, 60);
+        const auto released = render(mixer, 80);
+        CHECK(rms(released, 0.2, 0.3) < 0.005);
+
+        mixer.liveNoteOn(0, 60, 1.0f);
+        mixer.panic();
+        const auto panicked = render(mixer, 80);
+        CHECK(rms(panicked, 0.2, 0.3) < 0.005);
+    }
+
+    // ── 23. pitch bend and modulation change the sound ─────────────────
+    {
+        auto renderLive = [](float bend, float modulation) {
+            auto mixerOwner = std::make_unique<Mixer>();
+            Mixer& mixer = *mixerOwner;
+            mixer.prepare(kRate, kBlock);
+            post(mixer, synthCommand(0, 0, 2, 1200.0f, 0.05f));
+            render(mixer, 1);
+            mixer.liveNoteOn(0, 60, 1.0f);
+            mixer.liveParameter(0, ParamPitchBend, bend);
+            mixer.liveParameter(0, ParamModulation, modulation);
+            return render(mixer, 40);
+        };
+        const auto centred = renderLive(0.0f, 0.0f);
+        const auto bent = renderLive(1.0f, 0.0f);
+        const auto modulated = renderLive(0.0f, 1.0f);
+        double bendDifference = 0.0;
+        double modDifference = 0.0;
+        for (std::size_t i = 0; i < centred.size(); ++i) {
+            bendDifference += std::fabs(centred[i] - bent[i]);
+            modDifference += std::fabs(centred[i] - modulated[i]);
+        }
+        CHECK(bendDifference > 1.0);
+        CHECK(modDifference > 1.0);
     }
 
     std::printf(failures == 0 ? "\nall engine tests passed\n" : "\n%d engine test(s) failed\n", failures);
