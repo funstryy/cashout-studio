@@ -89,3 +89,14 @@ authorization), hardware MIDI/WASAPI verification (need devices),
 Producer/Complete installers (need the AI runtime payload), and commercial
 VST3 parameter enumeration (controller exposes a unit but zero parameters
 despite a correct plugin-owned vtable and a successful state handshake).
+
+## Visual QA in the running app (2026-12-09)
+
+The frontend was actually run (Vite dev server + backend) and driven in the
+in-app browser: Home -> DAW -> solo project -> Channel Rack (F6) -> add a
+library channel -> Piano Roll. The workspace shell, channel rack rows, pattern
+bank and piano roll (header controls, keyboard column, grid, velocity lane)
+render on the design system. The only console errors are 503s from the native
+engine endpoints, expected when the engine process is not running. Screenshots
+were captured for the workspace and the piano roll. Deep interaction QA on a
+populated, saved project is still open.

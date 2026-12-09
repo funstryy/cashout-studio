@@ -63,4 +63,6 @@ Beyond the 22 areas, these shared components now use the design system:
   editor windows (the plugin's own UI).
 
 The generic button / select / toggle migration is complete across the
-non-protected surfaces.
+non-protected surfaces. The migrated workspace, channel rack and piano roll
+were also run in the live app (Vite + backend, driven in the in-app browser) and
+inspected; see the completion ledger's visual-QA section.
