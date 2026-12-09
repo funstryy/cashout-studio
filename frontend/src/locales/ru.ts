@@ -1549,6 +1549,13 @@ export default {
     downloadTitle: 'Скачать выбранный вариант',
     downloadVariant: 'Скачать вариант #{n}',
   },
+  input: {
+    title: 'Вход / Запись',
+    open: 'Открыть или закрыть устройство ввода',
+    record: 'Запись',
+    stop: 'Стоп',
+    recording: 'Идёт запись…',
+  },
   automation: {
     title: 'Автоматизация',
     lane: 'Автоматизация',

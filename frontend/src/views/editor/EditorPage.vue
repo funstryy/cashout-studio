@@ -39,6 +39,8 @@ import MasteringPanel from '../../components/editor/MasteringPanel.vue'
 import CoProducerPanel from '../../components/editor/CoProducerPanel.vue'
 import AutomationEditor from '../../components/editor/AutomationEditor.vue'
 import AutomationLane from '../../components/editor/AutomationLane.vue'
+import InputRecorder from '../../components/editor/InputRecorder.vue'
+import type { SavedTake } from '../../api/engineInput'
 import { buildAutomationTargets, createAutomationClip } from '../../audio/automationModel'
 import { defaultRack, newRackChannel, rackTotalSteps, renderRack } from '../../audio/channelRack'
 import * as pluginsApi from '../../api/plugins'
@@ -1150,6 +1152,27 @@ function onAutomationUpdate(clips: NonNullable<typeof store.project.automation>)
   store.commitSnapshot()
 }
 
+/** A finished input take arrives as a library track; it becomes a clip on a
+ *  new lane at the playhead, ready to be trimmed like any other audio. */
+async function onInputTake(take: SavedTake) {
+  try {
+    const buffer = await decodeStem(take.audio_url)
+    buffers.value.set(take.audio_url, buffer)
+    const lane = store.addLane()
+    store.renameLane(lane.id, take.title)
+    store.addClip(lane.id, {
+      id: crypto.randomUUID(),
+      sourceUrl: take.audio_url,
+      sourceLabel: take.title,
+      timelineStart: store.playheadSec,
+      trimStart: 0,
+      trimEnd: buffer.duration,
+    })
+  } catch (e) {
+    store.error = e instanceof Error ? e.message : String(e)
+  }
+}
+
 const collabPanel = ref<{ reveal: () => void } | null>(null)
 // The co-producer's "master it" note opens the mastering panel rather than
 // mastering behind the user's back - it is a suggestion, not an autopilot.
@@ -1802,6 +1825,10 @@ onBeforeRouteLeave((_to, _from, next) => {
 
         <PanelFrame :title="t('engine.title')" accent="#34d399" start-collapsed>
           <AudioEnginePanel />
+        </PanelFrame>
+
+        <PanelFrame :title="t('input.title')" accent="#f43f5e" start-collapsed>
+          <InputRecorder @saved="onInputTake" />
         </PanelFrame>
 
         <PanelFrame

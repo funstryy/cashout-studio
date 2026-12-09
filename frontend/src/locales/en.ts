@@ -1549,6 +1549,13 @@ export default {
     downloadTitle: 'Download the selected variant',
     downloadVariant: 'Download variant #{n}',
   },
+  input: {
+    title: 'Input / Recording',
+    open: 'Open or close the input device',
+    record: 'Record',
+    stop: 'Stop',
+    recording: 'Recording…',
+  },
   automation: {
     title: 'Automation',
     lane: 'Automation',

@@ -452,3 +452,88 @@ async def midi_take():
 @router.post("/midi/panic")
 async def midi_panic():
     return _call(cmd="midiPanic")
+
+
+# -- audio input: devices, monitoring and recording ----------------------
+# The capture device is owned by the native engine (WASAPI); these routes only
+# drive it. A saved take joins the library like any other track and can then
+# be dropped on the Playlist.
+
+def _wav_seconds(path: Path) -> float:
+    """Duration of the engine's 32-bit float stereo WAV, from its header."""
+    try:
+        data = path.read_bytes()[:64]
+        if len(data) < 44 or data[:4] != b'RIFF':
+            return 0.0
+        channels = int.from_bytes(data[22:24], 'little') or 2
+        rate = int.from_bytes(data[24:28], 'little') or 48000
+        bits = int.from_bytes(data[34:36], 'little') or 32
+        index = data.find(b'data')
+        size = int.from_bytes(data[index + 4:index + 8], 'little') if index >= 0 else 0
+        return size / max(1, channels * (bits // 8)) / rate
+    except OSError:
+        return 0.0
+
+
+@router.get("/input/devices")
+async def input_devices():
+    return _call(cmd="inputDevices")
+
+
+@router.get("/input/status")
+async def input_status():
+    return _call(cmd="inputStatus")
+
+
+@router.post("/input/open")
+async def input_open(payload: dict = Body(...)):
+    return _call(cmd="inputOpen", device=str(payload.get("device") or ""))
+
+
+@router.post("/input/close")
+async def input_close():
+    return _call(cmd="inputClose")
+
+
+@router.post("/input/monitor")
+async def input_monitor(payload: dict = Body(...)):
+    return _call(cmd="monitor", enabled=bool(payload.get("enabled", True)),
+                 gain=float(payload.get("gain") or 1.0))
+
+
+@router.post("/input/record")
+async def input_record(payload: dict = Body(...)):
+    return _call(cmd="recordInput", start=bool(payload.get("start", True)))
+
+
+@router.post("/input/save")
+async def input_save(payload: dict = Body(...), user_id: int = Depends(current_user_id)):
+    """Stops nothing, drains the take, writes it and adds it to the library."""
+    title = str(payload.get("title") or "Recording")
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    safe = re.sub(r"[^A-Za-z0-9 _-]", "_", title).strip() or "Recording"
+    target = db.model_dir("upload") / f"{stamp}_{safe}.wav"
+    try:
+        _call(cmd="saveRecording", path=str(target))
+    except HTTPException:
+        target.unlink(missing_ok=True)
+        raise
+    seconds = _wav_seconds(target)
+    track_id = db.insert_track(
+        model="upload",
+        title=title,
+        lyrics="",
+        seed=None,
+        duration_ms=seconds * 1000.0,
+        wall_ms=None,
+        params={"source": "input_recording"},
+        audio_path=target,
+        abc_path=None,
+        user_id=user_id,
+    )
+    return {
+        "id": track_id,
+        "title": title,
+        "audio_url": f"/api/tracks/{track_id}/audio",
+        "seconds": seconds,
+    }
