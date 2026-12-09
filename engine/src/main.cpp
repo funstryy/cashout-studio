@@ -327,6 +327,7 @@ void Engine::drainMidi() {
         switch (event.type) {
             case MidiEvent::NoteOn:
                 if (monitor) mixer_.liveNoteOn(channel, event.note, event.value);
+                mixer_.liveInsertNoteOn(channel, event.note, event.value);
                 if (record) {
                     closePending(event.note); // a repeat before the note-off
                     auto& pending = pending_[event.note & 127];
@@ -336,6 +337,9 @@ void Engine::drainMidi() {
                 }
                 break;
             case MidiEvent::NoteOff:
+                // Hosted plugins get the note off immediately; the pedal is
+                // forwarded as CC64 and they do their own sustaining.
+                mixer_.liveInsertNoteOff(channel, event.note);
                 if (sustainDown_) {
                     sustained_[event.note & 127] = true;
                 } else {
@@ -344,6 +348,7 @@ void Engine::drainMidi() {
                 }
                 break;
             case MidiEvent::ControlChange:
+                mixer_.liveInsertControlChange(channel, event.controller, event.value);
                 if (event.controller == 64) { // sustain pedal
                     const bool down = event.value >= 0.5f;
                     if (sustainDown_ && !down) {
@@ -361,6 +366,11 @@ void Engine::drainMidi() {
                 break;
             case MidiEvent::PitchBend:
                 if (monitor) mixer_.liveParameter(channel, ParamPitchBend, event.value);
+                // VST3 numbers pitch bend 129; its value is normalised 0..1.
+                mixer_.liveInsertControlChange(channel, 129, (event.value + 1.0f) * 0.5f);
+                break;
+            case MidiEvent::Aftertouch:
+                mixer_.liveInsertControlChange(channel, 128, event.value);
                 break;
             default:
                 break;
@@ -800,6 +810,15 @@ std::string Engine::handle(const std::string& line) {
     }
 
     // ── native MIDI ─────────────────────────────────────────────────────
+    if (cmd == "midiInject") {
+        // Deterministic MIDI source for tests: it enters the same queue the
+        // driver feeds, so the whole routing path runs without hardware.
+        midi_.inject(static_cast<std::uint8_t>(integer("status", 0)),
+                     static_cast<std::uint8_t>(integer("data1", 0)),
+                     static_cast<std::uint8_t>(integer("data2", 0)));
+        return reply(true);
+    }
+
     if (cmd == "midiDevices") {
         json::Writer w;
         w.openObject().field("ok", true).openArray("devices");

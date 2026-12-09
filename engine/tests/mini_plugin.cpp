@@ -10,17 +10,33 @@
 #include "public.sdk/source/main/pluginfactory.h"
 #include "public.sdk/source/vst/vstparameters.h"
 #include "pluginterfaces/base/ustring.h"
+#include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/vstspeaker.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <fstream>
+#include <string>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
 namespace {
 
-class MiniProcessor final : public SingleComponentEffect {
+// Hosting tests set CASHOUT_MINI_LOG to a file and read it back: what the
+// plugin actually received, not what the host thinks it sent. Empty means no
+// logging, so an ordinary automation run is unaffected.
+std::string logPath;
+
+void logLine(const std::string& line) {
+    if (logPath.empty()) return;
+    std::ofstream out(logPath, std::ios::app);
+    out << line << '\n';
+}
+
+class MiniProcessor final : public SingleComponentEffect, public IMidiMapping {
 public:
     static FUnknown* createInstance(void*) { return static_cast<IAudioProcessor*>(new MiniProcessor()); }
 
@@ -30,10 +46,65 @@ public:
         addAudioInput(USTRING("Stereo In"), SpeakerArr::kStereo);
         addAudioOutput(USTRING("Stereo Out"), SpeakerArr::kStereo);
         parameters.addParameter(USTRING("Gain"), USTRING("%"), 0, 1.0, ParameterInfo::kCanAutomate, 0);
+        if (const char* path = std::getenv("CASHOUT_MINI_LOG")) logPath = path;
+        return kResultOk;
+    }
+
+    // IMidiMapping is a separate interface from IEditController, so the base
+    // class's queryInterface does not know it.
+    tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override {
+        if (FUnknownPrivate::iidEqual(iid, IMidiMapping::iid)) {
+            *obj = static_cast<IMidiMapping*>(this);
+            addRef();
+            return kResultOk;
+        }
+        return SingleComponentEffect::queryInterface(iid, obj);
+    }
+
+    // Mod wheel drives the Gain parameter: the host turns CC1 into a
+    // parameter change instead of a raw MIDI event, which is the VST3 way.
+    tresult PLUGIN_API getMidiControllerAssignment(int32 busIndex, int16 channel,
+                                                  CtrlNumber midiControllerNumber,
+                                                  ParamID& id) override {
+        (void) channel;
+        if (busIndex != 0 || midiControllerNumber != kCtrlModWheel) return kResultFalse;
+        id = 0;
         return kResultOk;
     }
 
     tresult PLUGIN_API process(ProcessData& data) override {
+        if (data.inputEvents) {
+            const int32 count = data.inputEvents->getEventCount();
+            for (int32 i = 0; i < count; ++i) {
+                Event event{};
+                if (data.inputEvents->getEvent(i, event) != kResultOk) continue;
+                if (event.type == Event::kNoteOnEvent) {
+                    logLine("noteOn " + std::to_string(event.noteOn.pitch) + " " +
+                            std::to_string(event.noteOn.velocity) + " " +
+                            std::to_string(event.noteOn.channel));
+                } else if (event.type == Event::kNoteOffEvent) {
+                    logLine("noteOff " + std::to_string(event.noteOff.pitch) + " " +
+                            std::to_string(event.noteOff.channel));
+                } else {
+                    logLine("event " + std::to_string(event.type));
+                }
+            }
+        }
+        if (data.inputParameterChanges) {
+            const int32 count = data.inputParameterChanges->getParameterCount();
+            for (int32 i = 0; i < count; ++i) {
+                IParamValueQueue* queue = data.inputParameterChanges->getParameterData(i);
+                if (!queue) continue;
+                int32 offset = 0;
+                ParamValue value = 0;
+                for (int32 j = 0; j < queue->getPointCount(); ++j) {
+                    if (queue->getPoint(j, offset, value) != kResultOk) continue;
+                    logLine("param " + std::to_string(queue->getParameterId()) + " " +
+                            std::to_string(value));
+                }
+            }
+        }
+
         float gain = 1.0f;
         if (parameters.getParameterCount() > 0) {
             gain = static_cast<float>(parameters.getParameter(0)->getNormalized());

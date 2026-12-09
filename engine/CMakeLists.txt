@@ -129,6 +129,8 @@ if(CASHOUT_ENGINE_VST3)
         "${VST3_SDK_DIR}/public.sdk/source/common/memorystream.cpp"
         "${VST3_SDK_DIR}/public.sdk/source/vst/hosting/plugprovider.cpp"
         "${VST3_SDK_DIR}/public.sdk/source/vst/hosting/parameterchanges.cpp"
+        # IEventList for live MIDI input to hosted plugins.
+        "${VST3_SDK_DIR}/public.sdk/source/vst/hosting/eventlist.cpp"
     )
     target_include_directories(cashout_engine PRIVATE "${VST3_SDK_DIR}")
     target_link_libraries(cashout_engine PRIVATE sdk_hosting base pluginterfaces shlwapi)

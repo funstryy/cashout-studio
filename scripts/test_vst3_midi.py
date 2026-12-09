@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""VST3 MIDI acceptance test for Cashout's engine.
+
+Loads the same-toolchain mini test plugin (engine/tests/mini_plugin.cpp),
+injects note on / CC / note off through the engine's deterministic MIDI
+source, renders a block, and reads the log the plugin itself wrote. It passes
+when the plugin received the notes as VST3 events and the mod wheel as a
+mapped parameter change.
+
+    python scripts/test_vst3_midi.py
+    python scripts/test_vst3_midi.py --plugin engine/build-vst3/VST3/cashout_mini_test.vst3
+
+Requires a VST3-enabled engine build and the mini test plugin
+(-DCASHOUT_BUILD_VST3_TEST_PLUGIN=ON). Nothing is downloaded or installed.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import socket
+import struct
+import subprocess
+import tempfile
+import time
+import wave
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_ENGINE = ROOT / "engine" / "build-vst3" / "cashout_engine.exe"
+DEFAULT_PLUGIN = ROOT / "engine" / "build-vst3" / "VST3" / "cashout_mini_test.vst3"
+
+
+class Engine:
+    def __init__(self, executable: Path, port: int, env: dict) -> None:
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        self.process = subprocess.Popen(
+            [str(executable), "--port", str(port)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env=env,
+            creationflags=flags,
+        )
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            try:
+                self.socket = socket.create_connection(("127.0.0.1", port), timeout=2)
+                break
+            except OSError:
+                time.sleep(0.2)
+        else:
+            raise SystemExit("the engine did not start listening")
+        self.stream = self.socket.makefile("rwb")
+        self.socket.settimeout(180)
+
+    def call(self, **command) -> dict:
+        self.stream.write((json.dumps(command) + "\n").encode())
+        self.stream.flush()
+        line = self.stream.readline()
+        if not line:
+            raise SystemExit("the engine closed the connection")
+        return json.loads(line)
+
+    def close(self) -> None:
+        try:
+            self.socket.close()
+        except OSError:
+            pass
+        self.process.terminate()
+        try:
+            self.process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+
+
+def write_tone(path: Path, seconds: float = 0.3, rate: int = 44100) -> None:
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(
+            b"".join(
+                struct.pack("<h", int(12000 * math.sin(2 * math.pi * 220 * i / rate)))
+                for i in range(int(seconds * rate))
+            )
+        )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", default=str(DEFAULT_ENGINE))
+    parser.add_argument("--plugin", default=str(DEFAULT_PLUGIN))
+    parser.add_argument("--port", type=int, default=9331)
+    args = parser.parse_args()
+
+    engine_path = Path(args.engine)
+    plugin_path = Path(args.plugin)
+    if not engine_path.is_file():
+        raise SystemExit(f"engine not found: {engine_path} (build with -DCASHOUT_ENGINE_VST3=ON)")
+    if not plugin_path.exists():
+        raise SystemExit(f"plugin not found: {plugin_path} (configure with -DCASHOUT_BUILD_VST3_TEST_PLUGIN=ON)")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        tone = work / "tone.wav"
+        rendered = work / "render.wav"
+        log = work / "plugin.log"
+        write_tone(tone)
+
+        env = dict(os.environ)
+        env["CASHOUT_MINI_LOG"] = str(log)
+        engine = Engine(engine_path, args.port, env)
+        try:
+            engine.call(cmd="load", id="tone", path=str(tone))
+            engine.call(cmd="addClip", track=0, buffer="tone", start=0,
+                        trimStart=0, trimEnd=0.3, gain=1.0)
+            engine.call(cmd="play")
+            engine.call(cmd="track", index=0, armed=True)
+            loaded = engine.call(cmd="insert", track=0, slot=0, path=str(plugin_path))
+            print("plugin:", loaded)
+            if not loaded.get("ok"):
+                return 1
+            # Apply the arming command on the audio thread before injecting:
+            # the MIDI drain runs before the block's command drain.
+            engine.call(cmd="renderRack", path=str(rendered), seconds=0.05, bpm=120)
+
+            engine.call(cmd="midiInject", status=0x90, data1=60, data2=100)  # note on
+            engine.call(cmd="midiInject", status=0xB0, data1=1, data2=64)    # mod wheel
+            engine.call(cmd="midiInject", status=0x80, data1=60, data2=0)    # note off
+
+            reply = engine.call(cmd="renderRack", path=str(rendered), seconds=0.2, bpm=120)
+            print("render:", reply)
+            if not reply.get("ok"):
+                return 1
+        finally:
+            engine.close()
+
+        received = log.read_text(encoding="utf-8") if log.exists() else ""
+        print("plugin received:\n" + (received or "  (nothing)"))
+
+        checks = [
+            ("noteOn 60", "note on reached the plugin"),
+            ("noteOff 60", "note off reached the plugin"),
+            ("param 0", "mod wheel reached the mapped parameter"),
+        ]
+        failed = False
+        for needle, what in checks:
+            ok = needle in received
+            print(("PASS: " if ok else "FAIL: ") + what)
+            failed = failed or not ok
+        return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -624,6 +624,37 @@ MixerSnapshot Mixer::snapshot() const {
     return s;
 }
 
+// Live MIDI goes to the inserts of armed tracks only, which is what "arming"
+// a track means on a desk: it is the one the keyboard is patched to. The
+// insert pointers are stable for the life of the process (the engine never
+// unloads a plugin), so this is safe on the audio thread.
+void Mixer::liveInsertNoteOn(int channel, int key, float velocity) {
+    for (auto& track : tracks_) {
+        if (!track.armed) continue;
+        for (auto* insert : track.inserts) {
+            if (insert) insert->noteOn(channel, key, velocity);
+        }
+    }
+}
+
+void Mixer::liveInsertNoteOff(int channel, int key) {
+    for (auto& track : tracks_) {
+        if (!track.armed) continue;
+        for (auto* insert : track.inserts) {
+            if (insert) insert->noteOff(channel, key);
+        }
+    }
+}
+
+void Mixer::liveInsertControlChange(int channel, int controller, float value) {
+    for (auto& track : tracks_) {
+        if (!track.armed) continue;
+        for (auto* insert : track.inserts) {
+            if (insert) insert->controlChange(channel, controller, value);
+        }
+    }
+}
+
 void Mixer::trackPeaks(int track, float& left, float& right) const {
     if (track < 0 || track >= kMaxTracks) {
         left = right = 0.0f;

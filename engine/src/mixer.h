@@ -44,6 +44,13 @@ public:
     virtual void setSidechain(const float* left, const float* right, std::uint32_t frames) {
         (void) left; (void) right; (void) frames;
     }
+    // Optional live MIDI. Called on the audio thread from the MIDI drain, so
+    // implementations must stay allocation-free. Native effects ignore it.
+    virtual void noteOn(int channel, int key, float velocity) { (void) channel; (void) key; (void) velocity; }
+    virtual void noteOff(int channel, int key) { (void) channel; (void) key; }
+    virtual void controlChange(int channel, int controller, float value) {
+        (void) channel; (void) controller; (void) value;
+    }
 };
 
 constexpr int kMaxTracks = 128;
@@ -199,6 +206,13 @@ public:
     void liveNoteOff(int channel, int key) { sequencer_.liveNoteOff(channel, key); }
     void liveParameter(int channel, int parameter, float value) { sequencer_.liveParameter(channel, parameter, value); }
     void panic() { sequencer_.panic(); }
+
+    // Live MIDI into hosted inserts, on the armed tracks - the same events the
+    // sequencer receives, so an armed VST instrument or MIDI effect hears the
+    // keyboard. Audio thread; no allocation.
+    void liveInsertNoteOn(int channel, int key, float velocity);
+    void liveInsertNoteOff(int channel, int key);
+    void liveInsertControlChange(int channel, int controller, float value);
 
     // Input monitoring and recording. The monitor mix is applied on the audio
     // thread; the recorded ring is drained from the control thread after a take.

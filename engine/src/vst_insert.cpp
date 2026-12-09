@@ -13,6 +13,8 @@
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "pluginterfaces/vst/ivstunits.h"
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "public.sdk/source/vst/hosting/eventlist.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/hosting/module.h"
 #include "public.sdk/source/vst/hosting/parameterchanges.h"
@@ -172,6 +174,11 @@ struct VstInsert::Impl {
     // attempted). A failure here would explain a controller that never learns
     // its parameters.
     int componentStateResult{-1};
+    // Live MIDI for the next process block. Filled on the audio thread by the
+    // mixer's MIDI drain, consumed and cleared by process().
+    EventList inputEvents;
+    // The plugin's MIDI-CC-to-parameter map, when it publishes one.
+    FUnknownPtr<IMidiMapping> midiMapping;
     // Host objects the plugin requested while initializing (LoggingHost).
     int hostRequests{0};
     int hostCreated{0};
@@ -346,6 +353,10 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
             // asked anything. Some plugins refuse to build their parameter list
             // without one.
             impl.controller->setComponentHandler(&impl.componentHandler);
+            impl.midiMapping = FUnknownPtr<IMidiMapping>(impl.controller);
+        }
+        if (!impl.midiMapping && impl.component) {
+            impl.midiMapping = FUnknownPtr<IMidiMapping>(impl.component);
         }
         if (!impl.component) {
             error = "plugin exposes no component";
@@ -437,6 +448,44 @@ void VstInsert::setParameter(int index, float value) {
     if (index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return;
     setParameter(static_cast<std::uint32_t>(impl.parameterIds[static_cast<std::size_t>(index)]),
                  static_cast<double>(value));
+}
+
+void VstInsert::noteOn(int channel, int key, float velocity) {
+    auto& impl = *impl_;
+    Event event{};
+    event.type = Event::kNoteOnEvent;
+    event.noteOn.channel = static_cast<int16>(channel & 15);
+    event.noteOn.pitch = static_cast<int16>(key & 127);
+    event.noteOn.velocity = velocity;
+    event.noteOn.noteId = -1;
+    event.noteOn.tuning = 0.0f;
+    event.noteOn.length = 0;
+    impl.inputEvents.addEvent(event);
+}
+
+void VstInsert::noteOff(int channel, int key) {
+    auto& impl = *impl_;
+    Event event{};
+    event.type = Event::kNoteOffEvent;
+    event.noteOff.channel = static_cast<int16>(channel & 15);
+    event.noteOff.pitch = static_cast<int16>(key & 127);
+    event.noteOff.velocity = 0.0f;
+    event.noteOff.noteId = -1;
+    event.noteOff.tuning = 0.0f;
+    impl.inputEvents.addEvent(event);
+}
+
+void VstInsert::controlChange(int channel, int controller, float value) {
+    auto& impl = *impl_;
+    if (!impl.midiMapping) return;
+    ParamID id = 0;
+    if (impl.midiMapping->getMidiControllerAssignment(
+            0, static_cast<int16>(channel & 15),
+            static_cast<CtrlNumber>(controller), id) != kResultOk) {
+        return;
+    }
+    // MidiEvent values are already normalised 0..1, like VST3 parameters.
+    setParameter(static_cast<std::uint32_t>(id), static_cast<double>(value));
 }
 
 int VstInsert::parameterCount() const {
@@ -615,8 +664,13 @@ void VstInsert::process(float* const* channels, int channelCount, std::uint32_t 
     data.outputs = data.numOutputs ? &impl.outputBus : nullptr;
     data.processContext = &impl.context;
     data.inputParameterChanges = haveChanges ? &impl.changes : &impl.emptyChanges;
+    data.inputEvents = &impl.inputEvents;
 
-    if (impl.processor->process(data) != kResultOk) return;
+    const tresult processResult = impl.processor->process(data);
+    // The plugin has had its chance at this block's events; the next block
+    // starts empty whatever the result.
+    impl.inputEvents.clear();
+    if (processResult != kResultOk) return;
 
     for (int c = 0; c < useChannels; ++c) {
         std::memcpy(channels[c], impl.outputPointers[static_cast<std::size_t>(c)],

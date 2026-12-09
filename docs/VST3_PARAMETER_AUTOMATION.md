@@ -325,3 +325,36 @@ out-of-process plugin isolation the root specification asks for.
 
 Diagnostics kept for future work: `hostRequestCid` in the insert reply, and
 `processCalls` / `changeBlocks` / `lastChangeId` in `insertProbe`.
+
+## MIDI events to hosted plugins (2026-12-09)
+
+`VstInsert` implements the mixer's live MIDI hooks and passes an `IEventList`
+as `ProcessData::inputEvents`:
+
+- Note on / note off become `kNoteOnEvent` / `kNoteOffEvent` (channel, pitch,
+  velocity, `noteId = -1`).
+- CC, pitch bend (controller 129) and aftertouch (128) are mapped through the
+  plugin's `IMidiMapping` to a `ParamID` and delivered as parameter changes,
+  which is the VST3 way to send MIDI CCs.
+
+Routing: `Mixer::liveInsertNoteOn/Off/ControlChange` forwards the engine's MIDI
+drain to the inserts of **armed** tracks, on the audio thread and
+allocation-free. `midiInject` (status/data1/data2) feeds the same queue as the
+driver, so the path is testable without hardware.
+
+Verification: `scripts/test_vst3_midi.py` loads the mini test plugin, injects
+note on, mod wheel and note off, renders, and reads the plugin's own log
+(`CASHOUT_MINI_LOG`):
+
+```
+noteOn 60 0.787402 0
+noteOff 60 0
+param 0 0.503937
+```
+
+PASS for all three: the notes arrived as events and the mod wheel reached
+Gain through `IMidiMapping`.
+
+Still open: VST instruments in the channel rack do not receive pattern notes
+(only live MIDI on armed tracks reaches inserts), and per-note expression is
+not sent.

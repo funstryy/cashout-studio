@@ -37,6 +37,13 @@ public:
     // through the same change queue as setParameter(id, ...).
     void setParameter(int index, float value) override;
 
+    // Live MIDI from the mixer's MIDI drain (audio thread). Notes become VST3
+    // events; CCs are mapped through the plugin's IMidiMapping to parameters,
+    // which is how VST3 expects MIDI CCs to reach a plugin.
+    void noteOn(int channel, int key, float velocity) override;
+    void noteOff(int channel, int key) override;
+    void controlChange(int channel, int controller, float value) override;
+
     // ── parameter discovery (control thread) ──
     int parameterCount() const;
     /** The controller's own count, or -1 when there is no controller. This
