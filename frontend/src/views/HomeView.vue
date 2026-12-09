@@ -16,6 +16,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageFrame from '../components/shared/PageFrame.vue'
 import DawPanel from '../components/shared/daw/DawPanel.vue'
+import DawButton from '../components/shared/daw/DawButton.vue'
 import { useRouter } from 'vue-router'
 import { useOrchestratorStore } from '../stores/orchestrator'
 import { useEditionStore } from '../stores/edition'
@@ -209,11 +210,10 @@ onBeforeUnmount(() => preview?.pause())
         <!-- Launchers. One line each: a start page is a list of ways in,
              not a gallery of feature tiles. -->
         <section class="grid gap-1 sm:grid-cols-2 lg:grid-cols-4">
-          <button
+          <DawButton
             v-for="action in quickActions"
             :key="action.to"
-            type="button"
-            class="key flex items-center gap-2 px-2.5 py-2 text-left"
+            class="justify-start gap-2 px-2.5 py-2 text-left"
             @click="router.push(action.to)"
           >
             <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" aria-hidden="true">
@@ -223,7 +223,7 @@ onBeforeUnmount(() => preview?.pause())
               <span class="block truncate text-[12px] font-medium text-text">{{ t(`${action.key}.title`) }}</span>
               <span class="block truncate text-[10px] text-text-faint">{{ t(`${action.key}.sub`) }}</span>
             </span>
-          </button>
+          </DawButton>
         </section>
 
         <!-- Recent projects.
