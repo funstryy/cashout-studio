@@ -959,21 +959,18 @@ onBeforeUnmount(() => {
             :style="laneBar(note, laneMode)"
           ></div>
           <div class="absolute left-1 top-1 flex gap-1">
-            <button
+            <DawButton
               v-for="lane in [
                 { id: 'velocity', label: 'pianoRoll.velocityLane' },
                 { id: 'pan', label: 'pianoRoll.panLane' },
                 { id: 'detune', label: 'pianoRoll.pitchLane' },
               ]"
               :key="lane.id"
-              type="button"
-              class="key px-1.5 py-0.5 text-[9px] uppercase tracking-wider"
-              :class="laneMode === lane.id ? 'key-on' : ''"
+              class="h-4 px-1.5"
+              :active="laneMode === lane.id"
               @pointerdown.stop
               @click.stop="laneMode = lane.id as LaneMode"
-            >
-              {{ t(lane.label) }}
-            </button>
+            >{{ t(lane.label) }}</DawButton>
           </div>
         </div>
       </div>
