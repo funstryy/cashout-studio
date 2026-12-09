@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DawButton from './daw/DawButton.vue'
+
 export interface ChipOption {
   value: string | number
   label: string
@@ -31,17 +33,13 @@ function onClick(value: string | number) {
 </script>
 
 <template>
-  <div class="flex flex-wrap gap-2">
-    <button
+  <div class="flex flex-wrap gap-1">
+    <DawButton
       v-for="opt in options"
       :key="opt.value"
-      type="button"
       :disabled="opt.disabled"
-      class="rounded-full border px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-      :class="isActive(opt.value) ? 'accent-gradient border-transparent text-white' : 'border-border bg-panel-2 text-text hover:border-accent1/60'"
+      :active="isActive(opt.value)"
       @click="onClick(opt.value)"
-    >
-      {{ opt.label }}
-    </button>
+    >{{ opt.label }}</DawButton>
   </div>
 </template>
