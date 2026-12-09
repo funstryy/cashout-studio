@@ -640,8 +640,8 @@ defineExpose({ stop, openRoll })
             >▦</DawButton>
             <DawButton class="h-4 px-1" :title="t('plugins.insert')" @click="emit('openPlugins', channel.id)">fx</DawButton>
             <div class="flex shrink-0 flex-col leading-none">
-              <button type="button" class="px-0.5 text-[8px] text-text-faint hover:text-text" :title="t('rack.moveUp')" @click="moveChannel(channel, -1)">▲</button>
-              <button type="button" class="px-0.5 text-[8px] text-text-faint hover:text-text" :title="t('rack.moveDown')" @click="moveChannel(channel, 1)">▼</button>
+              <DawButton class="h-2.5 px-0.5" :title="t('rack.moveUp')" @click="moveChannel(channel, -1)">▲</DawButton>
+              <DawButton class="h-2.5 px-0.5" :title="t('rack.moveDown')" @click="moveChannel(channel, 1)">▼</DawButton>
             </div>
             <DawButton class="h-4 px-1" :title="t('rack.clear')" @click="clearChannel(channel)">⌫</DawButton>
             <DawButton variant="danger" class="h-4 px-1" :title="t('rack.removeChannel')" @click="removeChannel(channel)">✕</DawButton>
