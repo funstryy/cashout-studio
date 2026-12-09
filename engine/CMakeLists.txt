@@ -17,6 +17,7 @@ add_library(cashout_audio STATIC
     src/instrument.cpp
     src/effects.cpp
     src/midi_input.cpp
+    src/input_capture.h
     src/wav.cpp
     src/dsp.cpp
 )
@@ -29,6 +30,7 @@ endif()
 add_executable(cashout_engine
     src/main.cpp
     src/device.cpp
+    src/input_device.cpp
     src/mastering.cpp
     src/json.cpp
 )

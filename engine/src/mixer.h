@@ -195,6 +195,8 @@ public:
     // thread; the recorded ring is drained from the control thread after a take.
     void setInputMonitor(bool enabled, float gain) { inputMonitor_ = enabled; inputMonitorGain_ = gain; }
     void setInputRecording(bool recording) { input_.setRecording(recording); }
+    /** The ring a capture device feeds (single producer) and the audio thread reads. */
+    FloatRing& inputRing() { return input_.input(); }
     void injectInput(const AudioBuffer& buffer);
     /** Drains the recorded take into `out` (interleaved stereo). Returns frames. */
     std::size_t takeRecorded(std::vector<float>& out);

@@ -33,6 +33,7 @@
 #include "instrument.h"
 #include "effects.h"
 #include "midi_input.h"
+#include "input_device.h"
 #include "dsp.h"
 #include "mastering.h"
 #include "mixer.h"
@@ -96,6 +97,7 @@ private:
 #endif
 
     AudioDevice device_;
+    AudioInputDevice inputDevice_;
     Mixer mixer_;
     std::int64_t nextClipId_{1};
 
@@ -893,8 +895,45 @@ std::string Engine::handle(const std::string& line) {
         return reply(mixer_.post(c));
     }
 
-    if (cmd == "saveRecording") {
-        const std::string path = text("path");
+    if (cmd == "inputDevices") {
+        json::Writer w;
+        w.openObject().field("ok", true).openArray("devices");
+        for (const auto& info : enumerateInputDevices()) {
+            w.openObject()
+                .field("id", info.id)
+                .field("name", info.name)
+                .field("mixRate", static_cast<long long>(info.mixRate))
+                .field("channels", info.mixChannels)
+                .closeObject();
+        }
+        w.closeArray().closeObject();
+        return w.str();
+    }
+
+    if (cmd == "inputOpen") {
+        std::string error;
+        if (!inputDevice_.open(text("device"), mixer_.inputRing(), error)) return reply(false, error);
+        json::Writer w;
+        w.openObject().field("ok", true).field("name", inputDevice_.name()).closeObject();
+        return w.str();
+    }
+
+    if (cmd == "inputClose") {
+        inputDevice_.close();
+        return reply(true);
+    }
+
+    if (cmd == "inputStatus") {
+        json::Writer w;
+        w.openObject()
+            .field("ok", true)
+            .field("open", inputDevice_.isOpen())
+            .field("name", inputDevice_.name())
+            .closeObject();
+        return w.str();
+    }
+
+    if (cmd == "saveRecording") {        const std::string path = text("path");
         if (path.empty()) return reply(false, "saveRecording needs a path");
         std::vector<float> audio;
         const std::size_t frames = mixer_.takeRecorded(audio);
