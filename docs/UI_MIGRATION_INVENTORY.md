@@ -45,7 +45,9 @@ Beyond the 22 areas, these shared components now use the design system:
 `DawButton`, `DawDialog`, `DawField`, `DawSelect`, `DawToggle`, `DawNotice`,
 `DawPanel` (the primitives themselves), plus `PageFrame`, `EditableTitle`,
 `StatusBadge`, `ProgressBar`, `ChipGroup`, `FilterSortBar`, `TagInput`,
-`CollapsibleDetails`, `MenuBar`, `HelpModal` and `PreferencesDialog`.
+`CollapsibleDetails`, `MenuBar`, `HelpModal`, `PreferencesDialog`,
+`MixerModal`, `ChannelStrip`, `LibraryPicker`, `WaveformPlayer`,
+`BatchABPlayer` and `ModelOfflineBanner`.
 
 ## Not finished
 
