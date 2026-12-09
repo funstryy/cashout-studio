@@ -12,6 +12,7 @@
 #include "pluginterfaces/vst/ivstcomponent.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "pluginterfaces/vst/ivstunits.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/hosting/module.h"
 #include "public.sdk/source/vst/hosting/parameterchanges.h"
@@ -397,6 +398,20 @@ std::string VstInsert::vtableEntry(int index) const {
 
 int VstInsert::componentStateResult() const {
     return impl_->componentStateResult;
+}
+
+int VstInsert::unitCount() const {
+    auto& impl = *impl_;
+    FUnknownPtr<IUnitInfo> units(impl.controller);
+    if (!units) return -1;
+    return static_cast<int>(units->getUnitCount());
+}
+
+int VstInsert::programListCount() const {
+    auto& impl = *impl_;
+    FUnknownPtr<IUnitInfo> units(impl.controller);
+    if (!units) return -1;
+    return static_cast<int>(units->getProgramListCount());
 }
 
 int VstInsert::componentParameterCount() const {    auto& impl = *impl_;

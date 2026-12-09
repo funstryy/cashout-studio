@@ -181,8 +181,21 @@ State-handshake check (`componentState` in the load reply):
 
 Thorus's component state was obtained and handed to the controller, and it
 still reports no parameters - so a failing handshake is not the explanation.
-The next diagnostic is `IUnitInfo` / program data, or a host context call
-that MSVC-built controllers rely on during initialization.
+
+`IUnitInfo` probe:
+
+| Plugin | units | program lists | parameters |
+|---|---:|---:|---:|
+| Thorus | 1 | 0 | 0 |
+| Cashout Mini Test | 0 | 0 | 1 |
+
+Thorus's controller is initialized far enough to expose a unit, yet reports
+zero parameters - evidence that the parameter container itself is empty in
+this host instance, not that the interface is missing. Remaining hypotheses:
+a host context callback the plugin expects while building its parameters, or
+state that only its editor creates. Resolving further would need interactive
+debugging with symbols inside the plugin, which is beyond what this toolchain
+can offer.
 
 One more discriminator, now in the load reply: the component cast to
 `IEditController`. It returns -1 for the commercial plugins, i.e. they are

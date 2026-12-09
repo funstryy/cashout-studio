@@ -45,6 +45,10 @@ public:
     /** The result of component->getState() during the state handshake, or
      *  -1 when it was never attempted. */
     int componentStateResult() const;
+    /** IUnitInfo counts, or -1 if the plugin has no IUnitInfo / -2 on error.
+     *  Program-level data is the other place parameters can hide. */
+    int unitCount() const;
+    int programListCount() const;
     /** The count from the component cast to IEditController, or -1 if it is
      *  not one. Diagnoses whether the provider's controller is the right
      *  object. */

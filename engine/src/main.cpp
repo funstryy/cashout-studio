@@ -1158,6 +1158,8 @@ std::string Engine::handle(const std::string& line) {
             .field("controllerParameters", static_cast<long long>(inserts_.back()->controllerParameterCount()))
             .field("componentParameters", static_cast<long long>(inserts_.back()->componentParameterCount()))
             .field("componentState", static_cast<long long>(inserts_.back()->componentStateResult()))
+            .field("units", static_cast<long long>(inserts_.back()->unitCount()))
+            .field("programs", static_cast<long long>(inserts_.back()->programListCount()))
             .closeObject();
         return w.str();
     }
