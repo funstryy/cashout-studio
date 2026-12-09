@@ -1,0 +1,17 @@
+Cashout Studio
+Copyright (c) 2026 Alexander Diienno (Cashout Pt.5, funstryy)
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your
+option) any later version. See LICENSE for the full text.
+
+This product includes software developed by the LYNX-SHARE project
+(https://github.com/Ka1-S/LYNX-SHARE), licensed under the GNU Affero
+General Public License v3.0. LYNX-SHARE is an independent project; its
+authors do not endorse this product. The specific LYNX components that
+were integrated, adapted or referenced are listed in
+docs/THIRD_PARTY_NOTICES.md, together with their original source paths.
+
+Third-party components bundled with Cashout Studio remain under their own
+licenses; see docs/THIRD_PARTY_NOTICES.md and external/patches/README.md.

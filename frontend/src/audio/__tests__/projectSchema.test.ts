@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+import { PROJECT_VERSION, migrateProject } from '../projectSchema'
+
+const v1Project = {
+  version: 1,
+  lanes: [
+    {
+      id: 'lane-a',
+      name: 'Drums',
+      clips: [
+        { id: 'clip-1', sourceUrl: '/api/tracks/1/audio', sourceLabel: 'Kick', timelineStart: 4, trimStart: 0, trimEnd: 2 },
+      ],
+      settings: { volume: 0.8, pan: -0.2 },
+    },
+  ],
+  master: { volume: 0.9 },
+  pxPerSecond: 60,
+  bpm: 128,
+  futureFeature: { keep: 'me' },
+}
+
+describe('migrateProject', () => {
+  it('upgrades a v1 project and keeps its content', () => {
+    const project = migrateProject(v1Project)
+    expect(project.version).toBe(PROJECT_VERSION)
+    expect(project.lanes).toHaveLength(1)
+    expect(project.lanes[0].name).toBe('Drums')
+    expect(project.lanes[0].clips[0].sourceUrl).toBe('/api/tracks/1/audio')
+    expect(project.bpm).toBe(128)
+    expect(project.rack).toBeTruthy()
+    expect(project.loop).toEqual({ enabled: false, startSec: 0, endSec: 0 })
+  })
+
+  it('fills missing channel settings instead of leaving them undefined', () => {
+    const project = migrateProject(v1Project)
+    const settings = project.lanes[0].settings
+    expect(settings.eq).toEqual({ low: 0, mid: 0, high: 0 })
+    expect(settings.comp.ratio).toBe(1)
+    expect(settings.reverb.mix).toBe(0)
+    expect(settings.volume).toBe(0.8)
+    expect(settings.pan).toBe(-0.2)
+  })
+
+  it('never drops keys it does not understand', () => {
+    const project = migrateProject(v1Project) as unknown as Record<string, unknown>
+    expect(project.futureFeature).toEqual({ keep: 'me' })
+  })
+
+  it('does not mutate its input', () => {
+    const before = JSON.stringify(v1Project)
+    migrateProject(v1Project)
+    expect(JSON.stringify(v1Project)).toBe(before)
+  })
+
+  it('drops clips with no audio source rather than painting empty boxes', () => {
+    const project = migrateProject({
+      version: 1,
+      lanes: [{ id: 'l', name: 'x', clips: [{ id: 'bad' }, { id: 'ok', sourceUrl: '/a' }], settings: {} }],
+    })
+    expect(project.lanes[0].clips.map((c) => c.id)).toEqual(['ok'])
+  })
+
+  it('accepts garbage without throwing', () => {
+    expect(() => migrateProject(null)).not.toThrow()
+    expect(migrateProject('nonsense').lanes).toEqual([])
+  })
+})

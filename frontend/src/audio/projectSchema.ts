@@ -1,0 +1,112 @@
+/**
+ * The project schema and its migrations.
+ *
+ * A Cashout project is JSON stored in the library, and it has to keep
+ * opening across releases. Rather than a `version: 1` field nobody reads,
+ * every loaded project goes through here: the version decides which
+ * migrations run, and the result is a project with every field the DAW reads
+ * present and sane.
+ *
+ * Two rules:
+ *   1. Never drop what we do not understand. Unknown keys are carried
+ *      through, because a newer build's project opened by an older one
+ *      should lose the newer features, not the user's data.
+ *   2. Never mutate the input. A failed load must leave the object on disk
+ *      - and the one in memory - exactly as it was.
+ */
+import { defaultRack } from './channelRack'
+import { defaultMasterSettings, withChannelDefaults } from './mixerEngine'
+import type { ChannelSettings, MasterSettings } from './mixerEngine'
+import type { Clip, LoopRegion, TimelineLane, TimelineProject } from './timelineTypes'
+
+/** Bumped whenever the shape changes. v2 added the normalized rack, tempo,
+ *  loop, markers and automation collections. */
+export const PROJECT_VERSION = 2
+
+export const DEFAULT_PX_PER_SECOND = 40
+export const DEFAULT_BPM = 100
+
+type Raw = Record<string, unknown>
+
+function asRecord(value: unknown): Raw {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Raw) : {}
+}
+
+function asNumber(value: unknown, fallback: number): number {
+  const n = Number(value)
+  return Number.isFinite(n) ? n : fallback
+}
+
+function normalizeClip(raw: unknown, index: number): Clip | null {
+  const clip = asRecord(raw)
+  const sourceUrl = typeof clip.sourceUrl === 'string' ? clip.sourceUrl : ''
+  if (!sourceUrl) return null
+  const trimStart = Math.max(0, asNumber(clip.trimStart, 0))
+  const trimEnd = Math.max(trimStart, asNumber(clip.trimEnd, trimStart))
+  return {
+    ...(clip as Partial<Clip>),
+    id: typeof clip.id === 'string' && clip.id ? clip.id : `clip-${index}`,
+    sourceUrl,
+    sourceLabel: typeof clip.sourceLabel === 'string' ? clip.sourceLabel : sourceUrl,
+    timelineStart: Math.max(0, asNumber(clip.timelineStart, 0)),
+    trimStart,
+    trimEnd,
+    gain: clip.gain == null ? undefined : Math.max(0, asNumber(clip.gain, 1)),
+    muted: clip.muted === true,
+    fadeIn: clip.fadeIn == null ? undefined : Math.max(0, asNumber(clip.fadeIn, 0)),
+    fadeOut: clip.fadeOut == null ? undefined : Math.max(0, asNumber(clip.fadeOut, 0)),
+  }
+}
+
+function normalizeLane(raw: unknown, index: number): TimelineLane {
+  const lane = asRecord(raw)
+  const clips = Array.isArray(lane.clips)
+    ? lane.clips.map(normalizeClip).filter((clip): clip is Clip => clip !== null)
+    : []
+  return {
+    ...(lane as Partial<TimelineLane>),
+    id: typeof lane.id === 'string' && lane.id ? lane.id : `lane-${index}`,
+    name: typeof lane.name === 'string' ? lane.name : `Track ${index + 1}`,
+    clips,
+    settings: withChannelDefaults(lane.settings as Partial<ChannelSettings> | undefined),
+  }
+}
+
+/**
+ * Migrates any stored project to the current schema.
+ *
+ * Accepts unknown input on purpose: it is also fed collaborator documents and
+ * backups, which are exactly where a half-written object comes from.
+ */
+export function migrateProject(raw: unknown): TimelineProject {
+  const source = asRecord(raw)
+  const version = Math.max(1, Math.floor(asNumber(source.version, 1)))
+
+  // v1 -> v2: the fields that used to be optional become guaranteed, and each
+  // lane is normalized. v1 data is otherwise untouched.
+  const lanes = Array.isArray(source.lanes) ? source.lanes.map(normalizeLane) : []
+  const master = { ...defaultMasterSettings(), ...asRecord(source.master) } as MasterSettings
+
+  const project: TimelineProject = {
+    ...(source as Partial<TimelineProject>),
+    version: PROJECT_VERSION,
+    lanes,
+    master,
+    pxPerSecond: Math.max(5, Math.min(400, asNumber(source.pxPerSecond, DEFAULT_PX_PER_SECOND))),
+    bpm: Math.max(20, Math.min(300, asNumber(source.bpm, DEFAULT_BPM))),
+    loop: {
+      enabled: false,
+      startSec: 0,
+      endSec: 0,
+      ...asRecord(source.loop),
+    } as LoopRegion,
+    rack: source.rack ? (source.rack as TimelineProject['rack']) : defaultRack(),
+  }
+
+  if (version < PROJECT_VERSION) {
+    project.markers = Array.isArray(source.markers) ? (source.markers as never[]) : []
+    project.automation = Array.isArray(source.automation) ? (source.automation as never[]) : []
+  }
+
+  return project
+}
