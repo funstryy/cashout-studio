@@ -21,6 +21,7 @@ import type { TimelineLane } from '../../audio/timelineTypes'
 import type { ChannelSettings, MasterSettings } from '../../audio/mixerEngine'
 import { EFFECTS, EFFECT_ORDER, newEffect } from '../../audio/customEffects'
 import type { EffectKind, EffectNode } from '../../audio/customEffects'
+import DawButton from '../shared/daw/DawButton.vue'
 
 const props = defineProps<{
   lanes: TimelineLane[]
@@ -230,18 +231,17 @@ const editing = computed(() => liveInserts.value.find((effect) => effect.id === 
           </div>
 
           <div class="flex gap-0.5">
-            <button
-              type="button"
-              class="rounded px-1 text-[9px] font-semibold transition-colors"
-              :class="lane.settings.muted ? 'bg-status-failed/30 text-status-failed' : 'text-text-faint hover:text-text'"
+            <DawButton
+              class="h-4 px-1"
+              :active="lane.settings.muted"
+              accent="var(--color-status-failed)"
               @click.stop="toggle(index, 'muted')"
-            >M</button>
-            <button
-              type="button"
-              class="rounded px-1 text-[9px] font-semibold transition-colors"
-              :class="lane.settings.solo ? 'bg-accent1/30 text-accent1' : 'text-text-faint hover:text-text'"
+            >M</DawButton>
+            <DawButton
+              class="h-4 px-1"
+              :active="lane.settings.solo"
               @click.stop="toggle(index, 'solo')"
-            >S</button>
+            >S</DawButton>
           </div>
           <span class="text-[9px] tabular-nums text-text-faint">{{ dbLabel(lane.settings.volume) }}</span>
         </div>
