@@ -18,7 +18,7 @@ COMPLETE.
 | MIDI recording into patterns | IMPLEMENTED | engine `midiTake` + rack UI | engine take verified; UI compiles | 87440f0 |
 | Pitch bend / mod wheel DSP | AUTOMATED TESTED | `instrument.*`, `sequencer.*` | engine tests | 87440f0 |
 | VST3 parameter automation | IMPLEMENTED and AUTOMATED TESTED with Cashout's own VST3 test plugin (Gain automated, RMS 0.165→0.216); commercial-plugin parameter enumeration still returns 0 (ABI boundary, documented) | `engine/src/vst_insert.*`, `engine/tests/mini_plugin.cpp`, `scripts/test_vst3_automation.py`, `scripts/patch_vst3sdk.ps1`, `docs/VST3_PARAMETER_AUTOMATION.md` | mini plugin: 1 parameter, rendered RMS change 23.3%; 4 commercial plugins: 0 parameters | this commit |
-| Instrument presets | NOT STARTED | - | - | - |
+| Instrument presets | IMPLEMENTED and AUTOMATED TESTED (store + model); panel not yet run in the desktop app | `backend/app/presets.py`, `routes_presets.py`, `frontend/src/audio/instrumentModel.ts`, `InstrumentPanel.vue` | 5 backend + 5 frontend tests | this commit |
 | Audio recording / monitoring | IN PROGRESS: input ring, monitor mix and recorded-take pipeline in the engine (AUTOMATED TESTED); WASAPI capture client not yet implemented | `engine/src/input_capture.h`, `mixer.*`, `main.cpp` | engine tests: monitor audible, record ring drained, injected tone in take | this commit |
 | Project schema / migrations | AUTOMATED TESTED | `frontend/src/audio/projectSchema.ts` | 7 Vitest | 7bcc307 |
 | Autosave / recovery | AUTOMATED TESTED | `frontend/src/audio/projectAutosave.ts` | 5 Vitest | 7bcc307 |

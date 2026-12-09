@@ -31,6 +31,7 @@ import { channelMode, channelNotes } from '../../audio/timelineTypes'
 import { useNativeMidi } from '../../composables/useNativeMidi'
 import { quantizeNotes, secondsToSteps } from '../../audio/midiQuantize'
 import PianoRoll from './PianoRoll.vue'
+import InstrumentPanel from './InstrumentPanel.vue'
 import type { RackHandle } from '../../audio/channelRack'
 import type { ChannelRack, RackChannel } from '../../audio/timelineTypes'
 import type { MasterSettings } from '../../audio/mixerEngine'
@@ -725,6 +726,7 @@ defineExpose({ stop, openRoll })
         @change="changed()"
         @close="rollChannelId = null"
       />
+      <InstrumentPanel class="mt-2" :channel="rollChannel" @change="changed" />
     </div>
 
     <LibraryPicker v-if="pickerOpen" @pick="onPick" @close="pickerOpen = false" />
