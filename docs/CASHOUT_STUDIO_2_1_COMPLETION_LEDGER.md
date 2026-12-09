@@ -77,12 +77,23 @@ About, export, recording panel, projects page, Home panels, automation editor,
 TransportBar controls, Mixer strip and insert controls, FileBrowser controls,
 playlist toolbar and PageFrame.
 
-Latest verified commit: `9451608` (branch `feature/cashout-studio-2.1`); ledger/inventory docs updated in the commit after it.
+Latest verified commit: `b79a6db` (branch `feature/cashout-studio-2.1`).
 
-The 2.1 UI sweep this session: Piano Roll (`074f7ab`), mixer (`2821043`),
-Channel Rack (`0170313`), Playlist clip (`f7ccfd4`), workspace shell
-(`87a64c8`), Instrument panel (`ce3f312`), Playlist track header (`9451608`).
-`EffectDesigner.vue` is protected: its migration was reverted (`1179bf1`).
+This session's commits:
+
+- UI sweep: Piano Roll `074f7ab`, mixer `2821043`, Channel Rack `0170313`,
+  Playlist clip `f7ccfd4`, workspace shell `87a64c8`, Instrument panel
+  `ce3f312`, Playlist track header `9451608`, remaining shared controls
+  `b79a6db`.
+- VST3: host context installed `4fec43f` (commercial plugins now enumerate and
+  automate), SEH load guard `4008827`.
+- Protected file: the `EffectDesigner.vue` migration `5a5a7cb` was reverted in
+  `1179bf1`; it is in the protected-AI manifest.
+- Docs: UI sweep `e081fe1`, LYNX VST3 audit `602cfc6`, in-app visual QA
+  `ca156b6`.
+
+Next open work: project settings (area 17), deep interaction QA on a populated
+project, installer rebuild, and the owner/hardware/payload-blocked items.
 
 Unchanged open items: protected AI/multiplayer views (need the owner's
 authorization), hardware MIDI/WASAPI verification (need devices),
