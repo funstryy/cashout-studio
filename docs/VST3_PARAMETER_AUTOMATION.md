@@ -355,9 +355,37 @@ param 0 0.503937
 PASS for all three: the notes arrived as events and the mod wheel reached
 Gain through `IMidiMapping`.
 
-Still open: VST instruments in the channel rack do not receive pattern notes
-(only live MIDI on armed tracks reaches inserts), and per-note expression is
-not sent.
+## Pattern notes to VST instruments (2026-12-09)
+
+A rack channel's pattern notes now reach the inserts of the channel's mixer
+track, at the note's own sample:
+
+- `Sequencer::render` takes a `RackNoteSink`; the mixer implements it and
+  forwards each triggered note to the inserts of the channel's mixer track as
+  `InsertProcessor::noteOnAt (channel, key, velocity, sampleOffset, length)`.
+- `VstInsert` queues the pending note ons and the notes already sounding,
+  emits `kNoteOnEvent` / `kNoteOffEvent` in time order (with `sampleOffset`
+  set), and releases a note when its gate ends. A pattern note with no length
+  gets a one-step gate, because a plugin needs an explicit release. Releases
+  that fall in a later block are carried by a fixed array of sounding notes -
+  no allocation.
+
+Verified by `scripts/test_vst3_midi.py` through the mini plugin's own log:
+`noteOn 64 1.000000 0 @367` and `noteOff 64 0 @223` for step 1 at 120 BPM
+(6000 frames per step, 512-frame blocks, so 368 / 224 expected; the sequencer
+truncates a floating-point 367.999, hence the one-sample tolerance).
+
+### Block truncation fixed
+
+While verifying this, VST inserts were found to clamp every block to the max
+block size they were loaded with - 256 frames while the audio device is
+closed - whereas the offline mixer renders 512. Half of every offline block
+was never processed. Inserts now load with a 4096-frame maximum, so a larger
+mixer block is processed whole. The measured automation effect rose with it:
+mini test plugin 23.3% -> 82.4%, Gatelab 2 2.2% -> 11.0%, Bertom
+VocalCompressor 56.2% -> 67.9%.
+
+Still open: per-note expression is not sent.
 
 ## Sample-accurate automation (2026-12-09)
 

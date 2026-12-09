@@ -28,6 +28,15 @@ struct RackChannelState {
     bool enabled{true};
 };
 
+// Receives the pattern notes a channel plays, for hosted inserts. The mixer
+// implements it: it owns the insert chains of the tracks the channels feed.
+class RackNoteSink {
+public:
+    virtual ~RackNoteSink() = default;
+    virtual void rackNoteOn(int track, int channel, int key, float velocity,
+                            int sampleOffset, int lengthFrames) = 0;
+};
+
 struct PatternNote {
     int channel{0};
     /** Grid position, in steps. */
@@ -57,7 +66,8 @@ public:
     void panic();
 
     // ── audio thread ──
-    void render(std::uint32_t frames, float* const* scratch, double tempo);
+    void render(std::uint32_t frames, float* const* scratch, double tempo,
+                RackNoteSink* sink = nullptr);
 
     bool playing() const { return playing_.load(std::memory_order_acquire); }
     int currentStep() const { return currentStep_.load(std::memory_order_relaxed); }
@@ -75,6 +85,7 @@ private:
     PatternNote notes_[kMaxPatternNotes];
     int noteCount_{0};
 
+    RackNoteSink* sink_{nullptr};
     int stepsPerBar_{16};
     int bars_{1};
     int totalSteps_{16};

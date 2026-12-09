@@ -19,6 +19,7 @@ import argparse
 import json
 import math
 import os
+import re
 import socket
 import struct
 import subprocess
@@ -148,6 +149,19 @@ def main() -> int:
             print("render:", reply)
             if not reply.get("ok"):
                 return 1
+
+            # Pattern notes from a rack channel reach the VST insert of the
+            # channel's mixer track, at the note's own sample. One step is
+            # 6000 frames at 120 BPM / 16 steps, so step 1 starts at frame
+            # 6000 = block 11 (512-frame blocks) + offset 368, and its one-step
+            # gate releases at frame 6368 = block 12 + offset 224.
+            engine.call(cmd="rackSynth", channel=0, mixerTrack=0)
+            engine.call(cmd="patternNote", channel=0, step=1, key=64, velocity=1.0, length=0)
+            engine.call(cmd="rackPlay", play=True)
+            reply = engine.call(cmd="renderRack", path=str(rendered), seconds=0.3, bpm=120)
+            print("pattern render:", reply)
+            if not reply.get("ok"):
+                return 1
         finally:
             engine.close()
 
@@ -163,6 +177,20 @@ def main() -> int:
         failed = False
         for needle, what in checks:
             ok = needle in received
+            print(("PASS: " if ok else "FAIL: ") + what)
+            failed = failed or not ok
+
+        # Pattern notes: step 1 is at frame 6000 (block 11 of 512 -> offset
+        # 368) and the one-step gate releases at 6368 (block 12 -> offset
+        # 224). The sequencer truncates a floating-point 367.999 to 367, so
+        # the check allows one sample.
+        note_on = re.search(r"noteOn 64 1\.000000 0 @(\d+)", received)
+        note_off = re.search(r"noteOff 64 0 @(\d+)", received)
+        for match, expected, what in (
+            (note_on, 368, "pattern note reached the insert at its own sample"),
+            (note_off, 224, "pattern note was released after its gate"),
+        ):
+            ok = match is not None and abs(int(match.group(1)) - expected) <= 1
             print(("PASS: " if ok else "FAIL: ") + what)
             failed = failed or not ok
         return 1 if failed else 0

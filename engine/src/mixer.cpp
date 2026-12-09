@@ -487,7 +487,7 @@ void Mixer::render(float* out, std::uint32_t frames, int channels) {
     // playing - that is what makes a rack a rack. Its voices land in the same
     // track scratch, before the inserts, so instruments get the same effects
     // as audio clips.
-    sequencer_.render(frames, scratchPointers_.data(), tempo_.load(std::memory_order_relaxed));
+    sequencer_.render(frames, scratchPointers_.data(), tempo_.load(std::memory_order_relaxed), this);
 
     std::memset(masterL_.data(), 0, sizeof(float) * frames);
     std::memset(masterR_.data(), 0, sizeof(float) * frames);
@@ -665,6 +665,14 @@ MixerSnapshot Mixer::snapshot() const {
     s.rackVoices = sequencer_.activeVoices();
     s.transportSeconds = transportSeconds_.load(std::memory_order_relaxed);
     return s;
+}
+
+void Mixer::rackNoteOn(int track, int channel, int key, float velocity,
+                       int sampleOffset, int lengthFrames) {
+    if (track < 0 || track >= kMaxTracks) return;
+    for (auto* insert : tracks_[track].inserts) {
+        if (insert) insert->noteOnAt(channel, key, velocity, sampleOffset, lengthFrames);
+    }
 }
 
 // Live MIDI goes to the inserts of armed tracks only, which is what "arming"

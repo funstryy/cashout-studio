@@ -1182,9 +1182,14 @@ std::string Engine::handle(const std::string& line) {
         }
 
         std::string error;
+        // A generous maximum block, not the device's exact one: the mixer can
+        // render a larger block than the device's (an offline render uses
+        // 512), and VstInsert processes at most maxFrames per call - a
+        // smaller value would silently truncate every block.
+        const std::uint32_t block =
+            (std::max)(status.bufferFrames > 0 ? status.bufferFrames : 512u, 4096u);
         std::unique_ptr<VstInsert> insert(loadInsertGuarded(
-            path, status.sampleRate > 0 ? status.sampleRate : 48000,
-            status.bufferFrames > 0 ? status.bufferFrames : 256, error));
+            path, status.sampleRate > 0 ? status.sampleRate : 48000, block, error));
         if (!insert) return reply(false, error);
 
         Command c;

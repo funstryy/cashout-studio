@@ -113,10 +113,25 @@ void Sequencer::trigger(const PatternNote& note, std::uint32_t offset, double st
         ? static_cast<std::int64_t>(note.lengthSteps * stepFrames)
         : 0;
     channel.instrument->noteOn(note.key, note.velocity, lengthFrames, offset);
+
+    // Hosted inserts on the channel's mixer track hear the same note. A note
+    // without a length is a one-shot for the instrument, but a plugin needs an
+    // explicit gate to release it, so it gets one step.
+    if (sink_ != nullptr) {
+        const int track = channel.mixerTrack >= 0
+            ? (std::min)(channel.mixerTrack, kMaxRackChannels - 1)
+            : note.channel;
+        const int gate = lengthFrames > 0 ? static_cast<int>(lengthFrames)
+                                          : static_cast<int>(stepFrames);
+        sink_->rackNoteOn(track, note.channel, note.key, note.velocity,
+                          static_cast<int>(offset), gate);
+    }
 }
 
-void Sequencer::render(std::uint32_t frames, float* const* scratch, double tempo) {
+void Sequencer::render(std::uint32_t frames, float* const* scratch, double tempo,
+                       RackNoteSink* sink) {
     if (frames == 0) return;
+    sink_ = sink;
 
     const double bpm = (std::max)(20.0, (std::min)(999.0, tempo));
     const double stepFrames = (60.0 / bpm) * 4.0 / static_cast<double>(stepsPerBar_) * sampleRate_;

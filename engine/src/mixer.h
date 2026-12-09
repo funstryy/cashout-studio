@@ -55,6 +55,12 @@ public:
     // implementations must stay allocation-free. Native effects ignore it.
     virtual void noteOn(int channel, int key, float velocity) { (void) channel; (void) key; (void) velocity; }
     virtual void noteOff(int channel, int key) { (void) channel; (void) key; }
+    // A note that starts `sampleOffset` frames into the block and lasts
+    // `lengthFrames` (0 = no length). The VST3 bridge places both events.
+    virtual void noteOnAt(int channel, int key, float velocity, int sampleOffset, int lengthFrames) {
+        (void) sampleOffset; (void) lengthFrames;
+        noteOn(channel, key, velocity);
+    }
     virtual void controlChange(int channel, int controller, float value) {
         (void) channel; (void) controller; (void) value;
     }
@@ -192,9 +198,14 @@ struct MixerSnapshot {
     double transportSeconds{0.0};
 };
 
-class Mixer {
+class Mixer : public RackNoteSink {
 public:
     Mixer();
+
+    // RackNoteSink: a pattern note from a channel, delivered to the inserts of
+    // the track it feeds. Audio thread, from the sequencer's render.
+    void rackNoteOn(int track, int channel, int key, float velocity,
+                    int sampleOffset, int lengthFrames) override;
 
     // Control thread. Returns false when the ring is full, which only
     // happens if the audio thread has stopped draining it - i.e. the device

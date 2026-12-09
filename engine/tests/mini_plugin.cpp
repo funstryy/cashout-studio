@@ -81,12 +81,15 @@ public:
                 if (event.type == Event::kNoteOnEvent) {
                     logLine("noteOn " + std::to_string(event.noteOn.pitch) + " " +
                             std::to_string(event.noteOn.velocity) + " " +
-                            std::to_string(event.noteOn.channel));
+                            std::to_string(event.noteOn.channel) + " @" +
+                            std::to_string(event.sampleOffset));
                 } else if (event.type == Event::kNoteOffEvent) {
                     logLine("noteOff " + std::to_string(event.noteOff.pitch) + " " +
-                            std::to_string(event.noteOff.channel));
+                            std::to_string(event.noteOff.channel) + " @" +
+                            std::to_string(event.sampleOffset));
                 } else {
-                    logLine("event " + std::to_string(event.type));
+                    logLine("event " + std::to_string(event.type) + " @" +
+                            std::to_string(event.sampleOffset));
                 }
             }
         }

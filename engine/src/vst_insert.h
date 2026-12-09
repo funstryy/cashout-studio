@@ -44,6 +44,8 @@ public:
     // which is how VST3 expects MIDI CCs to reach a plugin.
     void noteOn(int channel, int key, float velocity) override;
     void noteOff(int channel, int key) override;
+    /** A pattern note: starts at `sampleOffset`, released after `lengthFrames`. */
+    void noteOnAt(int channel, int key, float velocity, int sampleOffset, int lengthFrames) override;
     void controlChange(int channel, int controller, float value) override;
 
     // ── parameter discovery (control thread) ──

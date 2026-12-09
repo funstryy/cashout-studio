@@ -176,7 +176,31 @@ struct VstInsert::Impl {
     int componentStateResult{-1};
     // Live MIDI for the next process block. Filled on the audio thread by the
     // mixer's MIDI drain, consumed and cleared by process().
-    EventList inputEvents;
+    EventList inputEvents{1024};
+    // Pattern notes waiting for the next block, and the notes already sounding
+    // that still owe a note off. Audio thread only: the sequencer and process()
+    // run in the same callback. Fixed arrays, no allocation.
+    struct PendingNote {
+        int channel{0};
+        int key{60};
+        int offset{0};
+        int length{0};
+        float velocity{1.0f};
+    };
+    struct SoundingNote {
+        int channel{0};
+        int key{60};
+        int remaining{0};
+    };
+    static constexpr int kMaxNoteEvents = 256;
+    PendingNote pendingNotes[kMaxNoteEvents];
+    int pendingCount{0};
+    SoundingNote sounding[kMaxNoteEvents];
+    int soundingCount{0};
+
+    /** Turns pending pattern notes and expiring held notes into VST3 events
+     *  for this block, with their sample offsets. */
+    void collectNoteEvents(std::uint32_t frames);
     // The plugin's MIDI-CC-to-parameter map, when it publishes one.
     FUnknownPtr<IMidiMapping> midiMapping;
     // Host objects the plugin requested while initializing (LoggingHost).
@@ -300,6 +324,86 @@ struct VstInsert::Impl {
         active = false;
     }
 };
+
+void VstInsert::Impl::collectNoteEvents(std::uint32_t frames) {
+    if (frames == 0) return;
+
+    struct Queued {
+        int offset;
+        Event event;
+    };
+    Queued queued[kMaxNoteEvents * 2];
+    int queuedCount = 0;
+
+    auto push = [&](int offset, const Event& event) {
+        if (queuedCount >= static_cast<int>(sizeof(queued) / sizeof(queued[0]))) return;
+        queued[queuedCount].offset = offset;
+        queued[queuedCount].event = event;
+        ++queuedCount;
+    };
+    auto makeNoteOff = [](int channel, int key, int offset) {
+        Event event{};
+        event.type = Event::kNoteOffEvent;
+        event.sampleOffset = offset;
+        event.noteOff.channel = static_cast<int16>(channel & 15);
+        event.noteOff.pitch = static_cast<int16>(key & 127);
+        event.noteOff.velocity = 0.0f;
+        event.noteOff.noteId = -1;
+        event.noteOff.tuning = 0.0f;
+        return event;
+    };
+
+    // Notes already sounding: release the ones that end inside this block.
+    int kept = 0;
+    for (int i = 0; i < soundingCount; ++i) {
+        SoundingNote note = sounding[i];
+        if (note.remaining < static_cast<int>(frames)) {
+            push(note.remaining, makeNoteOff(note.channel, note.key, note.remaining));
+        } else {
+            note.remaining -= static_cast<int>(frames);
+            sounding[kept++] = note;
+        }
+    }
+    soundingCount = kept;
+
+    // Notes starting in this block, and their release.
+    for (int i = 0; i < pendingCount; ++i) {
+        const PendingNote note = pendingNotes[i];
+        const int offset = (std::max)(0, (std::min)(note.offset, static_cast<int>(frames) - 1));
+        Event event{};
+        event.type = Event::kNoteOnEvent;
+        event.sampleOffset = offset;
+        event.noteOn.channel = static_cast<int16>(note.channel & 15);
+        event.noteOn.pitch = static_cast<int16>(note.key & 127);
+        event.noteOn.velocity = note.velocity;
+        event.noteOn.noteId = -1;
+        event.noteOn.tuning = 0.0f;
+        event.noteOn.length = note.length;
+        push(offset, event);
+
+        if (note.length <= 0) continue;
+        const int end = offset + note.length;
+        if (end < static_cast<int>(frames)) {
+            push(end, makeNoteOff(note.channel, note.key, end));
+        } else if (soundingCount < kMaxNoteEvents) {
+            sounding[soundingCount++] = {note.channel, note.key, end - static_cast<int>(frames)};
+        }
+    }
+    pendingCount = 0;
+
+    // A plugin expects events in time order; insertion sort on a small array.
+    for (int i = 1; i < queuedCount; ++i) {
+        const Queued key = queued[i];
+        int j = i - 1;
+        while (j >= 0 && queued[j].offset > key.offset) {
+            queued[j + 1] = queued[j];
+            --j;
+        }
+        queued[j + 1] = key;
+    }
+
+    for (int i = 0; i < queuedCount; ++i) inputEvents.addEvent(queued[i].event);
+}
 
 VstInsert::VstInsert() : impl_(std::make_unique<Impl>()) {}
 
@@ -486,6 +590,12 @@ void VstInsert::noteOff(int channel, int key) {
     impl.inputEvents.addEvent(event);
 }
 
+void VstInsert::noteOnAt(int channel, int key, float velocity, int sampleOffset, int lengthFrames) {
+    auto& impl = *impl_;
+    if (impl.pendingCount >= Impl::kMaxNoteEvents) return;
+    impl.pendingNotes[impl.pendingCount++] = {channel, key, sampleOffset, lengthFrames, velocity};
+}
+
 void VstInsert::controlChange(int channel, int controller, float value) {
     auto& impl = *impl_;
     if (!impl.midiMapping) return;
@@ -665,6 +775,9 @@ void VstInsert::process(float* const* channels, int channelCount, std::uint32_t 
         impl.pending[i].set.store(false, std::memory_order_release);
     }
     if (haveChanges) impl.changeBlocks.fetch_add(1, std::memory_order_relaxed);
+
+    // Pattern notes and the releases of held ones, in time order.
+    impl.collectNoteEvents(frames);
 
     ProcessData data{};
     data.processMode = kRealtime;
