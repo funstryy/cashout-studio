@@ -157,10 +157,9 @@ const clock = computed(() => {
     </div>
 
     <!-- Session -->
-    <button
-      type="button"
-      class="key ml-auto flex items-center gap-1.5 px-2 py-1.5 text-[11px]"
-      :class="collabLive ? 'key-on' : ''"
+    <DawButton
+      class="ml-auto gap-1.5"
+      :active="collabLive"
       :title="t('collab.transportTitle')"
       @click="emit('collab')"
     >
@@ -173,7 +172,7 @@ const clock = computed(() => {
         }"
       ></span>
       {{ collabLive ? t('collab.peerCount', { n: collabPeers }) : t('collab.invite') }}
-    </button>
+    </DawButton>
 
     <!-- Project -->
     <div class="flex items-center gap-1.5">
