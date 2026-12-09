@@ -15,6 +15,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageFrame from '../components/shared/PageFrame.vue'
+import DawPanel from '../components/shared/daw/DawPanel.vue'
 import { useRouter } from 'vue-router'
 import { useOrchestratorStore } from '../stores/orchestrator'
 import { useEditionStore } from '../stores/edition'
@@ -265,15 +266,12 @@ onBeforeUnmount(() => preview?.pause())
         </section>
 
         <!-- Library -->
-        <section v-if="tracks.length" class="card">
-          <header class="rack-strip flex items-baseline justify-between px-2.5 py-1.5">
-            <h2 class="engraved text-[10px] font-semibold uppercase text-accent1">
-              {{ t('home.recentTracks') }}
-            </h2>
+        <DawPanel v-if="tracks.length" :title="t('home.recentTracks')">
+          <template #actions>
             <span class="readout-dim text-[10px]">
               {{ trackCount == null ? '' : t('home.trackCount', { n: trackCount }) }}
             </span>
-          </header>
+          </template>
           <table class="w-full">
             <tbody>
               <tr
@@ -310,7 +308,7 @@ onBeforeUnmount(() => preview?.pause())
               </tr>
             </tbody>
           </table>
-        </section>
+        </DawPanel>
       </div>
 
       <!-- System.
