@@ -23,6 +23,7 @@ import { useI18n } from 'vue-i18n'
 import { MIDDLE_C, channelNotes } from '../../audio/timelineTypes'
 import type { RackChannel, RackNote } from '../../audio/timelineTypes'
 import { decodeMidi, encodeMidi } from '../../audio/midiFile'
+import DawButton from '../shared/daw/DawButton.vue'
 
 const props = defineProps<{
   channel: RackChannel
@@ -738,7 +739,7 @@ onBeforeUnmount(() => {
 
       <!-- Tools -->
       <div class="flex items-center gap-0.5 pl-1">
-        <button
+        <DawButton
           v-for="item in [
             { id: 'draw', glyph: '✎', label: 'pianoRoll.toolDraw' },
             { id: 'select', glyph: '▭', label: 'pianoRoll.toolSelect' },
@@ -746,14 +747,11 @@ onBeforeUnmount(() => {
             { id: 'delete', glyph: '⌫', label: 'pianoRoll.toolDelete' },
           ]"
           :key="item.id"
-          type="button"
-          class="key h-6 w-6 text-[11px]"
-          :class="tool === item.id ? 'key-on' : ''"
+          class="h-6 w-6 px-0"
+          :active="tool === item.id"
           :title="t(item.label)"
           @click="tool = item.id as Tool"
-        >
-          {{ item.glyph }}
-        </button>
+        >{{ item.glyph }}</DawButton>
       </div>
 
       <label class="flex items-center gap-1 text-[11px] text-text-dim">
