@@ -59,6 +59,10 @@ target_link_libraries(flp_fixture PRIVATE cashout_flp)
 add_executable(engine_tests tests/engine_tests.cpp)
 target_link_libraries(engine_tests PRIVATE cashout_audio)
 
+# Repeatable benchmark: same code path, fixed project, printed timings.
+add_executable(engine_bench tests/engine_bench.cpp)
+target_link_libraries(engine_bench PRIVATE cashout_audio)
+
 target_include_directories(cashout_engine PRIVATE src)
 
 # avrt is MMCSS - the Pro Audio scheduling class. Without it the render
