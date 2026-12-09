@@ -403,46 +403,37 @@ defineExpose({ stop, openRoll })
 </script>
 
 <template>
-  <section class="" @pointerup="endPaint" @pointerleave="endPaint">
-    <header class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-      <button
-        type="button"
-        class="rounded-lg px-3 py-1 text-xs font-medium text-white disabled:opacity-40"
-        :class="playing ? 'bg-status-failed' : 'accent-gradient'"
+  <section @pointerup="endPaint" @pointerleave="endPaint">
+    <header class="rack-strip flex flex-wrap items-center gap-2 px-3 py-2">
+      <DawButton
+        :variant="playing ? 'danger' : 'primary'"
+        class="px-3 py-1 text-xs"
         :disabled="!rack.channels.length"
         @click="play"
       >
         {{ playing ? t('rack.stop') : t('rack.play') }}
-      </button>
+      </DawButton>
 
-      <button
-        type="button"
-        class="rounded-lg border border-border px-3 py-1 text-xs text-text-dim hover:text-text"
-        @click="pickerOpen = true"
-      >
+      <DawButton class="px-3 py-1 text-xs" @click="pickerOpen = true">
         {{ t('rack.addChannel') }}
-      </button>
+      </DawButton>
 
       <label class="flex items-center gap-1 text-xs text-text-dim">
         {{ t('rack.steps') }}
-        <select
-          :value="rack.stepsPerBar"
-          class="rounded border border-border bg-panel-2 px-1 py-0.5 text-xs text-text"
-          @change="setLayout(Number(($event.target as HTMLSelectElement).value), rack.bars)"
-        >
-          <option v-for="choice in STEPS_PER_BAR_CHOICES" :key="choice" :value="choice">{{ choice }}</option>
-        </select>
+        <DawSelect
+          :model-value="String(rack.stepsPerBar)"
+          :options="STEPS_PER_BAR_CHOICES.map((choice) => ({ value: String(choice), label: String(choice) }))"
+          @update:model-value="setLayout(Number($event), rack.bars)"
+        />
       </label>
 
       <label class="flex items-center gap-1 text-xs text-text-dim">
         {{ t('rack.bars') }}
-        <select
-          :value="rack.bars"
-          class="rounded border border-border bg-panel-2 px-1 py-0.5 text-xs text-text"
-          @change="setLayout(rack.stepsPerBar, Number(($event.target as HTMLSelectElement).value))"
-        >
-          <option v-for="choice in BAR_CHOICES" :key="choice" :value="choice">{{ choice }}</option>
-        </select>
+        <DawSelect
+          :model-value="String(rack.bars)"
+          :options="BAR_CHOICES.map((choice) => ({ value: String(choice), label: String(choice) }))"
+          @update:model-value="setLayout(rack.stepsPerBar, Number($event))"
+        />
       </label>
 
       <span class="text-xs text-text-dim">{{ t('rack.atBpm', { bpm }) }}</span>
@@ -497,26 +488,25 @@ defineExpose({ stop, openRoll })
           <input
             v-model.number="repeats"
             type="number" min="1" max="32"
-            class="w-12 rounded border border-border bg-panel-2 px-1 py-0.5 text-xs text-text"
+            class="well w-12 px-1 py-0.5 text-xs text-text"
           />
         </label>
-        <button
-          type="button"
-          class="rounded-lg border border-accent1/60 bg-accent1/10 px-3 py-1 text-xs text-text disabled:opacity-40"
+        <DawButton
+          variant="primary"
+          class="px-3 py-1 text-xs"
           :disabled="!rack.channels.length || bouncing"
           @click="emit('bounce', Math.max(1, repeats))"
         >
           {{ bouncing ? t('rack.bouncing') : t('rack.bounce') }}
-        </button>
-        <button
-          type="button"
-          class="rounded-lg border border-accent2/60 bg-accent2/10 px-3 py-1 text-xs text-text disabled:opacity-40"
+        </DawButton>
+        <DawButton
+          class="px-3 py-1 text-xs"
           :disabled="!rack.channels.length || bouncing || !nativeAvailable"
           :title="nativeAvailable ? t('rack.renderNativeHint') : t('rack.renderNativeUnavailable')"
           @click="emit('bounceNative', Math.max(1, repeats))"
         >
           {{ t('rack.renderNative') }}
-        </button>
+        </DawButton>
       </div>
     </header>
 
@@ -525,38 +515,35 @@ defineExpose({ stop, openRoll })
     <div class="flex flex-wrap items-center gap-1 border-b border-border bg-panel-2/30 px-2 py-1">
       <span class="engraved text-[9px] uppercase text-text-faint">{{ t('rack.patterns') }}</span>
       <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5">
-        <button
+        <DawButton
           v-for="pattern in rack.patterns"
           :key="pattern.id"
-          type="button"
-          class="flex shrink-0 items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[10px] transition-colors"
-          :class="pattern.id === rack.activePatternId
-            ? 'border-accent1/60 bg-accent1/15 text-text'
-            : 'border-border bg-panel-2 text-text-dim hover:text-text'"
+          class="h-5 shrink-0 gap-1 px-1.5 text-[10px]"
+          :active="pattern.id === rack.activePatternId"
           @click="choosePattern(pattern.id)"
         >
           <span class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ background: pattern.color ?? '#24e1c0' }"></span>
           <span class="max-w-24 truncate">{{ pattern.name }}</span>
-        </button>
+        </DawButton>
       </div>
       <input
         v-if="activePattern"
         :value="activePattern.name"
         type="text"
-        class="w-24 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text"
+        class="well w-24 px-1 py-0.5 text-[10px] text-text"
         :title="t('rack.renamePattern')"
         @change="onRenamePattern"
       />
-      <button type="button" class="key h-5 px-1 text-[10px]" :title="t('rack.patternColor')" @click="onPatternColor">■</button>
-      <button type="button" class="key h-5 px-1 text-[10px]" :title="t('rack.addPattern')" @click="onAddPattern">+</button>
-      <button type="button" class="key h-5 px-1 text-[10px]" :title="t('rack.duplicatePattern')" @click="onDuplicatePattern">⧉</button>
-      <button
-        type="button"
-        class="key h-5 px-1 text-[10px] text-status-failed/70"
+      <DawButton class="h-5 px-1 text-[10px]" :title="t('rack.patternColor')" @click="onPatternColor">■</DawButton>
+      <DawButton class="h-5 px-1 text-[10px]" :title="t('rack.addPattern')" @click="onAddPattern">+</DawButton>
+      <DawButton class="h-5 px-1 text-[10px]" :title="t('rack.duplicatePattern')" @click="onDuplicatePattern">⧉</DawButton>
+      <DawButton
+        variant="danger"
+        class="h-5 px-1 text-[10px]"
         :disabled="(rack.patterns?.length ?? 0) <= 1"
         :title="t('rack.removePattern')"
         @click="onRemovePattern"
-      >✕</button>
+      >✕</DawButton>
     </div>
 
     <p v-if="!rack.channels.length" class="px-3 py-4 text-xs text-text-dim">{{ t('rack.empty') }}</p>
@@ -565,7 +552,7 @@ defineExpose({ stop, openRoll })
       <div class="min-w-max">
         <!-- Step numbers, so a pattern can be talked about by position. -->
         <div class="flex items-center border-b border-border/60 px-2 py-1">
-          <div class="w-56 shrink-0"></div>
+          <div class="w-80 shrink-0"></div>
           <div class="flex gap-0.5">
             <span
               v-for="index in stepIndexes"
@@ -592,13 +579,12 @@ defineExpose({ stop, openRoll })
               :title="t('rack.enabled')"
               @click="toggleEnabled(channel)"
             >⏻</DawButton>
-            <button
-              type="button"
-              class="h-4 w-2 shrink-0 rounded-sm border border-black/50"
+            <DawButton
+              class="h-4 w-3 shrink-0 px-0"
               :style="{ background: channel.color ?? '#24e1c0' }"
               :title="t('rack.color')"
               @click="cycleColor(channel)"
-            ></button>
+            ></DawButton>
             <DawButton
               class="h-4 w-5 px-0"
               :active="channel.settings.muted"
@@ -615,7 +601,7 @@ defineExpose({ stop, openRoll })
             <input
               v-model="channel.name"
               type="text"
-              class="min-w-0 flex-1 rounded border border-border bg-panel-2 px-1.5 py-0.5 text-[11px] text-text"
+              class="well min-w-0 flex-1 px-1.5 py-0.5 text-[11px] text-text"
               @change="changed()"
             />
             <input
@@ -628,7 +614,7 @@ defineExpose({ stop, openRoll })
             <input
               v-model.number="channel.pitch"
               type="number" min="-24" max="24" step="1"
-              class="w-9 shrink-0 rounded border border-border bg-panel-2 px-0.5 py-0.5 text-[10px] tabular-nums text-text"
+              class="well w-9 shrink-0 px-0.5 py-0.5 text-[10px] tabular-nums text-text"
               :title="t('rack.pitch')"
               @change="changed()"
             />
