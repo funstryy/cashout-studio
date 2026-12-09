@@ -28,18 +28,22 @@ const props = defineProps<{
   targets: AutomationTarget[]
   /** Where the playhead is: a new clip starts here. */
   startSec: number
+  /** The clip selected on the Playlist automation lane, if any. */
+  selectedId?: string | null
 }>()
 
-const emit = defineEmits<{ 'update:clips': [clips: AutomationClip[]] }>()
+const emit = defineEmits<{
+  'update:clips': [clips: AutomationClip[]]
+  select: [id: string]
+}>()
 const { t } = useI18n()
 
-const selectedId = ref<string | null>(props.clips[0]?.id ?? null)
 const selectedPoint = ref<number | null>(null)
 const targetToAdd = ref(props.targets[0]?.id ?? '')
 const canvas = ref<HTMLElement | null>(null)
 let dragging: number | null = null
 
-const selected = computed(() => props.clips.find((clip) => clip.id === selectedId.value) ?? null)
+const selected = computed(() => props.clips.find((clip) => clip.id === props.selectedId) ?? null)
 
 function publish() {
   emit('update:clips', [...props.clips])
@@ -53,7 +57,7 @@ function addClip() {
   if (!targetToAdd.value) return
   const clip = createAutomationClip(targetToAdd.value, props.startSec)
   props.clips.push(clip)
-  selectedId.value = clip.id
+  emit('select', clip.id)
   publish()
 }
 
@@ -63,14 +67,14 @@ function duplicateClip(clip: AutomationClip) {
   copy.name = `${clip.name ?? targetLabel(clip.target)} copy`
   copy.startSec += clip.lengthSec
   props.clips.push(copy)
-  selectedId.value = copy.id
+  emit('select', copy.id)
   publish()
 }
 
 function removeClip(id: string) {
   const index = props.clips.findIndex((clip) => clip.id === id)
   if (index >= 0) props.clips.splice(index, 1)
-  if (selectedId.value === id) selectedId.value = props.clips[0]?.id ?? null
+  if (props.selectedId === id) emit('select', props.clips[0]?.id ?? '')
   publish()
 }
 
@@ -183,7 +187,7 @@ function toggle(clip: AutomationClip, field: 'enabled' | 'loop') {
           type="button"
           class="min-w-0 flex-1 truncate rounded border px-1 py-0.5 text-left text-[10px]"
           :class="selectedId === clip.id ? 'border-accent1/60 bg-accent1/10 text-text' : 'border-border bg-panel text-text-dim hover:text-text'"
-          @click="selectedId = clip.id; selectedPoint = null"
+          @click="emit('select', clip.id); selectedPoint = null"
         >{{ targetLabel(clip.target) }}</button>
         <button type="button" class="key h-4 w-4 text-[9px]" :class="clip.enabled ? 'key-on' : ''" @click="toggle(clip, 'enabled')">●</button>
         <button type="button" class="key h-4 w-4 text-[9px]" :class="clip.loop ? 'key-on' : ''" @click="toggle(clip, 'loop')">↻</button>

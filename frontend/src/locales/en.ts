@@ -1551,6 +1551,8 @@ export default {
   },
   automation: {
     title: 'Automation',
+    lane: 'Automation',
+    emptyLane: 'No automation clips: press + to automate a parameter at the playhead.',
     add: 'Add clip',
     noTargets: 'No automatable parameters yet: add an instrument, a track or an effect first.',
     start: 'Start',

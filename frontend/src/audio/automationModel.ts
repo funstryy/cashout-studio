@@ -113,3 +113,28 @@ export function movePoint(clip: AutomationClip, index: number, position: number,
   point.value = clamp01(value)
   clip.points = sortPoints(clip.points)
 }
+
+/** Moves a clip on the timeline; it can never start before zero. */
+export function moveClip(clip: AutomationClip, startSec: number): void {
+  clip.startSec = Math.max(0, startSec)
+}
+
+/** Resizes a clip; it keeps at least a quarter second so it stays grabbable. */
+export function resizeClip(clip: AutomationClip, lengthSec: number): void {
+  clip.lengthSec = Math.max(0.25, lengthSec)
+}
+
+/**
+ * A clip's points as a polyline in a unit box (0..1 x, 0..1 y with y up),
+ * sampled from the same evaluator the engine mirrors.
+ */
+export function curvePolyline(clip: AutomationClip, samples = 32): string {
+  const view: AutomationClip = { ...clip, enabled: true, loop: false }
+  const points: string[] = []
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples
+    const value = evaluateClip(view, clip.startSec + t * clip.lengthSec) ?? 0
+    points.push(`${t.toFixed(4)},${(1 - value).toFixed(4)}`)
+  }
+  return points.join(' ')
+}

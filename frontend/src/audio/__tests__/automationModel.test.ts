@@ -5,8 +5,10 @@ import {
   createAutomationClip,
   evaluateClip,
   interpolate,
+  moveClip,
   movePoint,
   removePoint,
+  resizeClip,
 } from '../automationModel'
 import type { TimelineProject } from '../timelineTypes'
 
@@ -102,5 +104,16 @@ describe('point editing', () => {
     const clip = createAutomationClip('mixer:0:volume', 0)
     removePoint(clip, 0)
     expect(clip.points).toHaveLength(2)
+  })
+
+  it('moves and resizes a clip with sane bounds', () => {
+    const clip = createAutomationClip('mixer:0:volume', 2, 4)
+    moveClip(clip, -3)
+    expect(clip.startSec).toBe(0)
+    resizeClip(clip, 0)
+    expect(clip.lengthSec).toBe(0.25)
+    moveClip(clip, 8)
+    resizeClip(clip, 2)
+    expect([clip.startSec, clip.lengthSec]).toEqual([8, 2])
   })
 })

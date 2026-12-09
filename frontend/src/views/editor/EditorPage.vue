@@ -38,7 +38,8 @@ import AudioEnginePanel from '../../components/editor/AudioEnginePanel.vue'
 import MasteringPanel from '../../components/editor/MasteringPanel.vue'
 import CoProducerPanel from '../../components/editor/CoProducerPanel.vue'
 import AutomationEditor from '../../components/editor/AutomationEditor.vue'
-import { buildAutomationTargets } from '../../audio/automationModel'
+import AutomationLane from '../../components/editor/AutomationLane.vue'
+import { buildAutomationTargets, createAutomationClip } from '../../audio/automationModel'
 import { defaultRack, newRackChannel, rackTotalSteps, renderRack } from '../../audio/channelRack'
 import * as pluginsApi from '../../api/plugins'
 import * as voicesApi from '../../api/voices'
@@ -1118,6 +1119,31 @@ function autosaveNow(): void {
 /** Automation targets are discovered from the project, never hardcoded. */
 const automationTargets = computed(() => buildAutomationTargets(store.project))
 
+/** The clip selected on the Playlist lane, shared with the editor panel. */
+const automationSelectedId = ref<string | null>(null)
+const automationPanel = ref<{ reveal: () => void } | null>(null)
+
+function onAutomationSelect(id: string) {
+  automationSelectedId.value = id || null
+  if (id) automationPanel.value?.reveal()
+}
+
+function onAutomationAdd() {
+  const target = automationTargets.value[0]
+  if (!target) return
+  const clip = createAutomationClip(target.id, store.playheadSec)
+  store.project.automation = [...(store.project.automation ?? []), clip]
+  automationSelectedId.value = clip.id
+  automationPanel.value?.reveal()
+  store.commitSnapshot()
+}
+
+function onAutomationRemove(id: string) {
+  store.project.automation = (store.project.automation ?? []).filter((clip) => clip.id !== id)
+  if (automationSelectedId.value === id) automationSelectedId.value = null
+  store.commitSnapshot()
+}
+
 /** Automation edits are ordinary project edits: one undo step each. */
 function onAutomationUpdate(clips: NonNullable<typeof store.project.automation>) {
   store.project.automation = clips
@@ -1641,6 +1667,21 @@ onBeforeRouteLeave((_to, _from, next) => {
                 @fade-clip="onClipFade"
                 @gain-clip="onClipGain"
               />
+
+              <!-- Automation clips are arrangement objects, on their own row
+                   under the tracks, with the curve drawn from the same
+                   evaluator the engine uses. -->
+              <AutomationLane
+                :clips="store.project.automation ?? []"
+                :targets="automationTargets"
+                :px-per-second="store.project.pxPerSecond"
+                :width-px="timelineWidthPx"
+                :selected-id="automationSelectedId"
+                @select="onAutomationSelect"
+                @update="onAutomationUpdate"
+                @add="onAutomationAdd"
+                @remove="onAutomationRemove"
+              />
             </div>
           </div>
           </PanelFrame>
@@ -1777,11 +1818,13 @@ onBeforeRouteLeave((_to, _from, next) => {
           <EffectDesigner />
         </PanelFrame>
 
-        <PanelFrame :title="t('automation.title')" accent="#24e1c0" start-collapsed>
+        <PanelFrame ref="automationPanel" :title="t('automation.title')" accent="#24e1c0" start-collapsed>
           <AutomationEditor
             :clips="store.project.automation ?? []"
             :targets="automationTargets"
             :start-sec="store.playheadSec"
+            :selected-id="automationSelectedId"
+            @select="onAutomationSelect"
             @update:clips="onAutomationUpdate"
           />
         </PanelFrame>

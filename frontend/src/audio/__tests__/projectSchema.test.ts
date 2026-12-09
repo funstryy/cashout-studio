@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PROJECT_VERSION, migrateProject } from '../projectSchema'
+import { evaluateClip } from '../automationModel'
+import type { AutomationClip } from '../timelineTypes'
 
 const v1Project = {
   version: 1,
@@ -122,5 +124,25 @@ describe('migrateProject', () => {
     expect(first.points.map((p) => p.position)).toEqual([0.5, 1])
     expect(first.points[1].curve).toBe('linear')
     expect(project.automation![1].target).toBe('future:thing')
+  })
+
+  it('reopens automation with the same evaluated curve', () => {
+    const clip: AutomationClip = {
+      id: 'a1',
+      target: 'instrument:0:cutoff',
+      startSec: 1,
+      lengthSec: 2,
+      loop: false,
+      enabled: true,
+      points: [
+        { position: 0, value: 0.2, curve: 'linear' },
+        { position: 1, value: 0.9, curve: 'smooth' },
+      ],
+    }
+    const reopened = migrateProject({ version: 2, lanes: [], automation: [clip] })
+    const before = evaluateClip(clip, 1.5)
+    const after = evaluateClip(reopened.automation![0], 1.5)
+    expect(before).not.toBeNull()
+    expect(after).toBeCloseTo(before!)
   })
 })

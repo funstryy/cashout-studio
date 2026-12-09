@@ -314,6 +314,10 @@ def render_rack(rack: dict, bpm: float, repeats: int = 1, title: str = "Pattern"
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     target = db.model_dir("upload") / f"{stamp}_{_sanitize(title)}.wav"
     engine = native_engine.engine
+    # Deterministic renders: stop first so starting always resets the pattern
+    # clock to zero. Without this, a second render of the same rack begins
+    # wherever the previous one ended - past the end of its automation clips.
+    _must(engine.call(cmd="rackPlay", play=False), "stop the pattern")
     _must(engine.call(cmd="rackPlay", play=True), "start the pattern")
     try:
         reply = engine.call(cmd="renderRack", path=str(target), seconds=seconds, bpm=bpm)
