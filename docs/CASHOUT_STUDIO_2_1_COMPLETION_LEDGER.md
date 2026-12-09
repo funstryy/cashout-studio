@@ -30,7 +30,7 @@ COMPLETE.
 | AI isolation | COMPLETE | `installer/protected_ai_files.sha256` | 62 files unchanged | - |
 | Treblo / library / multiplayer | COMPLETE (preserved) | - | edition and AI checks | - |
 | Editions | AUTOMATED TESTED | `backend/app/edition.py`, `installer/` | `scripts/test_editions.py` | e52fd1d |
-| Offline operation | NOT VERIFIED | - | needs a network-disabled run | - |
+| Offline operation | AUTOMATED TESTED with outbound HTTP blocked; a physically disconnected desktop run is a manual step | `scripts/verify_offline.py`, `docs/V2_1_OFFLINE_VERIFICATION.md` | 9/9 checks: app served, project save/reopen, native render (synth+effect+automation) WAV rms 0.0014, MIDI devices, edition | this commit |
 | Performance benchmarks | IMPLEMENTED and MEASURED on the development machine; low-end target not available | `engine/tests/engine_bench.cpp`, `docs/V2_1_BENCHMARKS.md` | 16 tracks 223×, 16 tracks × 4 effects 19.7×, 32-voice synth 87.6× real time | f81ab18 |
 | Installer | IMPLEMENTED (Core, 2.0.0) | `installer/`, `build_installer.py` | Core built; not rebuilt after engine changes | e52fd1d |
 
