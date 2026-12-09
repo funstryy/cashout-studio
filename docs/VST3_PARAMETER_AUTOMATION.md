@@ -223,3 +223,20 @@ enumeration working, so they remain open.
   path; parameter-level restoration must be added with the project format.
 
 No claim of working VST3 automation is made until that plugin test passes.
+
+## Host-context instrumentation (2026-12-09)
+
+The corrected wrapper (returns itself for IHostApplication::iid, owns an
+atomic refcount that never deletes the process-lifetime singleton, forwards
+createInstance while counting) is installed and stable:
+
+| Plugin | hostRequests | hostCreated | parameters |
+|---|---:|---:|---:|
+| Cashout Mini Test | 0 | 0 | 1 |
+| Thorus | 1 | 0 | 0 |
+
+Thorus asks the host to create one object during initialization and the host
+refuses it - a concrete lead for the missing parameters. Handing it a
+HostMessage as a fallback crashed the plugin, so the requested interface must
+be identified (log the iid) and the correct object supplied. The MinGW plugin
+still enumerates Gain and automates (RMS 0.165 -> 0.216).

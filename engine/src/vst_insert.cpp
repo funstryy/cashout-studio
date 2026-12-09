@@ -47,6 +47,65 @@ public:
     tresult PLUGIN_API restartComponent (int32) override { return kResultOk; }
 };
 
+// Wraps the SDK's host application to count the objects a plugin asks the
+// host to create during initialization. Unlike the first attempt, this one
+// returns ITSELF for IHostApplication::iid - otherwise the plugin receives the
+// inner object and its calls (and reference counting) never reach the wrapper
+// - and it owns an atomic reference count that never deletes the
+// process-lifetime singleton.
+class LoggingHost final : public IHostApplication {
+public:
+    explicit LoggingHost (FUnknown* inner) : inner_ (inner) {
+        FUnknownPtr<IHostApplication> app (inner);
+        app_ = app.get ();
+    }
+
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override {
+        if (FUnknownPrivate::iidEqual (iid, IHostApplication::iid)) {
+            *obj = static_cast<IHostApplication*> (this);
+            addRef ();
+            return kResultOk;
+        }
+        return inner_->queryInterface (iid, obj);
+    }
+    uint32 PLUGIN_API addRef () override { return static_cast<uint32> (++refs_); }
+    uint32 PLUGIN_API release () override {
+        // Never delete: the context lives for the whole process.
+        if (refs_.load () > 0) --refs_;
+        return static_cast<uint32> (refs_.load ());
+    }
+    tresult PLUGIN_API getName (String128 name) override {
+        return app_ ? app_->getName (name) : kNotImplemented;
+    }
+    tresult PLUGIN_API createInstance (TUID cid, TUID iid, void** obj) override {
+        ++requests_;
+        const tresult result = app_ ? app_->createInstance (cid, iid, obj) : kNotImplemented;
+        if (result == kResultOk) ++created_;
+        return result;
+    }
+
+    void reset () { requests_ = 0; created_ = 0; }
+    int requests () const { return requests_; }
+    int created () const { return created_; }
+
+private:
+    IPtr<FUnknown> inner_;
+    IHostApplication* app_{nullptr};
+    std::atomic<int> refs_{1};
+    std::atomic<int> requests_{0};
+    std::atomic<int> created_{0};
+};
+
+LoggingHost* loggingHost () {
+    static LoggingHost* host = [] {
+        FUnknown* inner = PluginContextFactory::instance ().getPluginContext ();
+        auto* wrapper = new LoggingHost (inner);
+        PluginContextFactory::instance ().setPluginContext (wrapper);
+        return wrapper;
+    }();
+    return host;
+}
+
 } // namespace
 
 namespace cashout {
@@ -80,6 +139,9 @@ struct VstInsert::Impl {
     // attempted). A failure here would explain a controller that never learns
     // its parameters.
     int componentStateResult{-1};
+    // Host objects the plugin requested while initializing (LoggingHost).
+    int hostRequests{0};
+    int hostCreated{0};
 
     std::string name{"plugin"};
     int channels{2};
@@ -223,11 +285,14 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
         // component's state passed across before a plugin reports any
         // parameters at all. Done manually, every plugin tested came back
         // with an empty parameter list.
+        loggingHost()->reset();
         impl.provider = owned(new PlugProvider(factory, classInfo, true));
         if (!impl.provider->initialize()) {
             error = "plugin initialisation failed";
             return nullptr;
         }
+        impl.hostRequests = loggingHost()->requests();
+        impl.hostCreated = loggingHost()->created();
         impl.component = impl.provider->getComponentPtr();
         impl.controller = impl.provider->getControllerPtr();
         // Some plugins implement the edit controller on the component itself,
@@ -399,6 +464,9 @@ std::string VstInsert::vtableEntry(int index) const {
 int VstInsert::componentStateResult() const {
     return impl_->componentStateResult;
 }
+
+int VstInsert::hostRequests() const { return impl_->hostRequests; }
+int VstInsert::hostCreated() const { return impl_->hostCreated; }
 
 int VstInsert::unitCount() const {
     auto& impl = *impl_;

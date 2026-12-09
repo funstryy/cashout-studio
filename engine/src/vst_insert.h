@@ -53,6 +53,10 @@ public:
      *  not one. Diagnoses whether the provider's controller is the right
      *  object. */
     int componentParameterCount() const;
+    /** Host objects the plugin requested while initializing, and how many
+     *  succeeded (host-context instrumentation). */
+    int hostRequests() const;
+    int hostCreated() const;
     /** The stable VST3 identity of a parameter, 0-based index. */
     std::uint32_t parameterId(int index) const;
     std::string parameterName(int index) const;
