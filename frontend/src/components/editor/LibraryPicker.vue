@@ -3,6 +3,9 @@ import { onMounted, ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as tracksApi from '../../api/tracks'
 import type { SavedTrack } from '../../api/tracks'
+import DawDialog from '../shared/daw/DawDialog.vue'
+import DawButton from '../shared/daw/DawButton.vue'
+import DawNotice from '../shared/daw/DawNotice.vue'
 
 const { t } = useI18n()
 
@@ -58,61 +61,41 @@ async function onFileSelected(event: Event) {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @mousedown.self="emit('close')">
-      <div class="flex max-h-[80vh] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-xl bg-panel p-4">
-        <div class="flex items-center justify-between">
-          <p class="text-sm font-medium text-text">{{ t('library.title') }}</p>
-          <button type="button" class="text-text-dim hover:text-status-failed" @click="emit('close')">✕</button>
-        </div>
+  <DawDialog :title="t('library.title')" width="560px" @close="emit('close')">
+    <div class="flex items-center justify-between border-b border-border/60 pb-2">
+      <span class="text-xs text-text-dim">{{ t('library.orUpload') }}</span>
+      <input
+        ref="fileInput"
+        type="file"
+        accept="audio/wav,audio/mp3,audio/mpeg,audio/flac,audio/ogg,audio/aac"
+        class="hidden"
+        @change="onFileSelected"
+      />
+      <DawButton :disabled="uploading" @click="fileInput?.click()">
+        {{ uploading ? t('common.loading') : t('library.uploadFile') }}
+      </DawButton>
+    </div>
 
-        <div class="flex items-center justify-between border-b border-border/60 pb-2">
-          <span class="text-xs text-text-dim">{{ t('library.orUpload') }}</span>
-          <input
-            ref="fileInput"
-            type="file"
-            accept="audio/wav,audio/mp3,audio/mpeg,audio/flac,audio/ogg,audio/aac"
-            class="hidden"
-            @change="onFileSelected"
-          />
-          <button
-            type="button"
-            class="rounded-lg border border-accent/60 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent/20 disabled:opacity-50"
-            :disabled="uploading"
-            @click="fileInput?.click()"
+    <p v-if="loading" class="mt-3 text-xs text-text-dim">{{ t('common.loading') }}</p>
+    <DawNotice v-else-if="error" class="mt-3" tone="error">{{ error }}</DawNotice>
+    <p v-else-if="tracks.length === 0" class="mt-3 text-xs text-text-dim">{{ t('library.noTracks') }}</p>
+
+    <div v-else class="mt-3 space-y-2">
+      <div v-for="trk in tracks" :key="trk.id" class="card p-2">
+        <p class="truncate text-xs font-medium text-text">{{ trk.title || t('library.untitled') }}</p>
+        <div class="mt-1 flex flex-wrap gap-1.5">
+          <DawButton variant="primary" @click="pick(trk.audio_url, trk.title || t('library.trackFallback'))">
+            {{ t('library.fullMix') }}
+          </DawButton>
+          <DawButton
+            v-for="name in Object.keys(trk.stems || {})"
+            :key="name"
+            @click="pick(trk.stems![name], `${trk.title || t('library.trackFallback')} · ${STEM_LABELS[name] || name}`)"
           >
-            {{ uploading ? t('common.loading') : t('library.uploadFile') }}
-          </button>
-        </div>
-
-        <p v-if="loading" class="text-xs text-text-dim">{{ t('common.loading') }}</p>
-        <p v-else-if="error" class="rounded-lg bg-status-failed/10 p-2 text-xs text-status-failed">{{ error }}</p>
-        <p v-else-if="tracks.length === 0" class="text-xs text-text-dim">{{ t('library.noTracks') }}</p>
-
-        <div v-else class="space-y-2">
-          <div v-for="trk in tracks" :key="trk.id" class="rounded-lg border border-border bg-panel-2 p-2">
-            <p class="truncate text-xs font-medium text-text">{{ trk.title || t('library.untitled') }}</p>
-            <div class="mt-1 flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                class="accent-gradient rounded px-2 py-1 text-[11px] font-medium text-white"
-                @click="pick(trk.audio_url, trk.title || t('library.trackFallback'))"
-              >
-                {{ t('library.fullMix') }}
-              </button>
-              <button
-                v-for="name in Object.keys(trk.stems || {})"
-                :key="name"
-                type="button"
-                class="rounded border border-border px-2 py-1 text-[11px] text-text"
-                @click="pick(trk.stems![name], `${trk.title || t('library.trackFallback')} · ${STEM_LABELS[name] || name}`)"
-              >
-                {{ STEM_LABELS[name] || name }}
-              </button>
-            </div>
-          </div>
+            {{ STEM_LABELS[name] || name }}
+          </DawButton>
         </div>
       </div>
     </div>
-  </Teleport>
+  </DawDialog>
 </template>
