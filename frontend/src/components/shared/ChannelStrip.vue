@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChannelSettings } from '../../audio/mixerEngine'
+import DawButton from './daw/DawButton.vue'
 
 const { t } = useI18n()
 
@@ -76,30 +77,10 @@ const effectsExpanded = ref(false)
       <p class="engraved truncate text-[10px] font-semibold uppercase text-text">{{ label }}</p>
       <div class="flex items-center gap-1">
         <template v-if="showPanMuteSolo">
-          <button
-            type="button"
-            class="key px-1.5 py-0.5 text-[10px] font-semibold"
-            :class="muted ? 'key-on' : ''"
-            style="--key-accent: var(--color-status-failed)"
-            @click="muted = !muted"
-          >
-            M
-          </button>
-          <button
-            type="button"
-            class="key px-1.5 py-0.5 text-[10px] font-semibold"
-            :class="solo ? 'key-on' : ''"
-            style="--key-accent: var(--color-status-queued)"
-            @click="solo = !solo"
-          >
-            S
-          </button>
+          <DawButton class="h-5" :active="muted" accent="var(--color-status-failed)" @click="muted = !muted">M</DawButton>
+          <DawButton class="h-5" :active="solo" accent="var(--color-status-queued)" @click="solo = !solo">S</DawButton>
         </template>
-        <button
-          type="button"
-          class="key px-1.5 py-0.5 text-[10px]"
-          @click="emit('reset')"
-        >{{ t('common.reset') }}</button>
+        <DawButton class="h-5" @click="emit('reset')">{{ t('common.reset') }}</DawButton>
       </div>
     </div>
 
