@@ -21,6 +21,7 @@ import type { ProjectSummary } from '../../api/projects'
 import { parseInvite } from '../../api/collab'
 import { importFlp } from '../../api/importProject'
 import DawNotice from '../../components/shared/daw/DawNotice.vue'
+import DawButton from '../../components/shared/daw/DawButton.vue'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -144,24 +145,23 @@ onMounted(load)
     </div>
 
     <!-- Someone sent you a code -->
-    <div class="rounded-xl border border-border p-3">
+    <div class="card p-3">
       <p class="mb-2 text-xs text-text-dim">{{ t('projectsPage.joinBlurb') }}</p>
       <div class="flex flex-wrap gap-1.5">
         <input
           v-model="inviteCode"
           type="text"
           :placeholder="t('collab.invitePlaceholder')"
-          class="min-w-0 flex-1 rounded border border-border bg-panel-2 px-2 py-1.5 font-mono text-[11px] text-text"
+          class="well min-w-0 flex-1 px-2 py-1.5 font-mono text-[11px] text-text"
           @keyup.enter="join"
         />
-        <button
-          type="button"
-          class="rounded border border-accent2/60 bg-accent2/10 px-3 py-1.5 text-xs text-text disabled:opacity-40"
+        <DawButton
+          accent="var(--color-accent2)"
           :disabled="!inviteCode.trim()"
           @click="join"
-        >{{ t('collab.joinSession') }}</button>
+        >{{ t('collab.joinSession') }}</DawButton>
       </div>
-      <p v-if="inviteError" class="mt-1.5 text-[11px] text-status-failed">{{ inviteError }}</p>
+      <DawNotice v-if="inviteError" class="mt-1.5" tone="error">{{ inviteError }}</DawNotice>
     </div>
 
     <!-- What you already have -->
