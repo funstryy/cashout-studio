@@ -5,6 +5,8 @@ import * as stemsApi from '../../api/stems'
 import type { StemsStatus } from '../../api/stems'
 import WaveformPlayer from './WaveformPlayer.vue'
 import MixerModal from './MixerModal.vue'
+import DawButton from './daw/DawButton.vue'
+import DawNotice from './daw/DawNotice.vue'
 import type { ModelId } from '../../types'
 
 const props = defineProps<{ trackId: number; title: string; lyrics: string; model: ModelId }>()
@@ -96,49 +98,48 @@ onBeforeUnmount(clearPoll)
 </script>
 
 <template>
-  <div class="rounded-lg border border-border bg-panel-2">
-    <button
-      type="button"
-      class="flex w-full items-center justify-between px-3 py-2 text-xs font-medium text-text-dim"
+  <div class="card">
+    <DawButton
+      variant="ghost"
+      class="w-full justify-between"
       @click="expanded = !expanded"
     >
       <span>{{ t('stemsPanel.title') }}</span>
       <span aria-hidden="true">{{ expanded ? '▾' : '▸' }}</span>
-    </button>
+    </DawButton>
 
     <div v-if="expanded" class="space-y-2 border-t border-border/60 p-3">
-      <button
+      <DawButton
         v-if="status === 'idle' || status === 'failed' || status === 'cancelled'"
-        type="button"
-        class="accent-gradient rounded-lg px-2.5 py-1 text-xs font-medium text-white"
+        variant="primary"
         @click="start(false)"
       >
         {{ t('stemsPanel.split') }}
-      </button>
+      </DawButton>
 
       <div v-else-if="status === 'queued' || status === 'running'" class="space-y-1">
-        <div class="h-2 w-full overflow-hidden rounded-full bg-panel">
-          <div class="h-full w-3/5 accent-gradient animate-pulse"></div>
+        <div class="meter-well h-2 w-full">
+          <div class="meter-fill accent-gradient w-3/5 animate-pulse" style="color: var(--color-accent1)"></div>
         </div>
         <div class="flex items-center gap-2 text-xs text-text-dim">
           <span>{{ status === 'queued' ? t('stemsPanel.queued') : t('stemsPanel.running') }}</span>
-          <button type="button" class="text-text-dim hover:text-status-failed" @click="cancel">{{ t('stemsPanel.cancel') }}</button>
+          <DawButton variant="ghost" class="text-status-failed" @click="cancel">{{ t('stemsPanel.cancel') }}</DawButton>
         </div>
       </div>
 
-      <div v-if="status === 'failed' && error" class="rounded-lg bg-status-failed/10 p-2 text-xs text-status-failed">{{ error }}</div>
-      <div v-if="status === 'cancelled'" class="rounded-lg bg-panel p-2 text-xs text-text-dim">{{ t('stemsPanel.cancelled') }}</div>
+      <DawNotice v-if="status === 'failed' && error" tone="error">{{ error }}</DawNotice>
+      <DawNotice v-if="status === 'cancelled'" tone="info">{{ t('stemsPanel.cancelled') }}</DawNotice>
 
       <div v-if="status === 'done' && stemUrls" class="space-y-1.5">
-        <div v-for="name in STEM_ORDER.filter((n) => stemUrls?.[n])" :key="name" class="space-y-1 rounded-lg border border-border/60 bg-panel p-2">
+        <div v-for="name in STEM_ORDER.filter((n) => stemUrls?.[n])" :key="name" class="space-y-1 rounded-sm border border-border/60 bg-panel p-2">
           <p class="text-xs text-text-dim">{{ STEM_LABELS[name] }}</p>
           <WaveformPlayer compact :src="stemUrls[name]" />
-          <button type="button" class="text-xs text-accent1 hover:underline" @click="download(name, stemUrls![name])">{{ t('stemsPanel.download') }}</button>
+          <DawButton variant="ghost" class="text-accent1" @click="download(name, stemUrls![name])">{{ t('stemsPanel.download') }}</DawButton>
         </div>
         <div class="flex gap-2">
-          <button type="button" class="accent-gradient rounded-lg px-2.5 py-1 text-xs font-medium text-white" @click="start(true)">{{ t('stemsPanel.recreate') }}</button>
-          <button type="button" class="rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-text" @click="mixerOpen = true">{{ t('stemsPanel.mixer') }}</button>
-          <button type="button" class="rounded-lg border border-status-failed/40 px-2.5 py-1 text-xs font-medium text-status-failed" @click="removeStems">{{ t('stemsPanel.delete') }}</button>
+          <DawButton variant="primary" @click="start(true)">{{ t('stemsPanel.recreate') }}</DawButton>
+          <DawButton @click="mixerOpen = true">{{ t('stemsPanel.mixer') }}</DawButton>
+          <DawButton variant="danger" @click="removeStems">{{ t('stemsPanel.delete') }}</DawButton>
         </div>
       </div>
     </div>
