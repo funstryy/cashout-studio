@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import DawButton from './daw/DawButton.vue'
 
 const { t } = useI18n()
 
@@ -42,7 +43,7 @@ function cancel(): void {
       ref="inputEl"
       v-model="draft"
       type="text"
-      class="min-w-0 flex-1 rounded border border-border bg-panel-2 px-1.5 py-0.5 text-sm font-medium text-text"
+      class="well min-w-0 flex-1 px-1.5 py-0.5 text-sm font-medium text-text"
       :placeholder="placeholder"
       @keydown.enter="commit"
       @keydown.escape="cancel"
@@ -51,15 +52,13 @@ function cancel(): void {
     />
     <template v-else>
       <p class="min-w-0 flex-1 truncate text-sm font-medium text-text">{{ modelValue || placeholder }}</p>
-      <button
+      <DawButton
         v-if="editable"
-        type="button"
-        class="shrink-0 text-text-dim hover:text-text"
+        variant="ghost"
+        class="shrink-0"
         :title="t('common.rename')"
         @click.stop="startEdit"
-      >
-        ✎
-      </button>
+      >✎</DawButton>
     </template>
   </div>
 </template>
