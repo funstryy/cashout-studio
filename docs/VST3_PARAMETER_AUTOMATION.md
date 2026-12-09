@@ -51,6 +51,26 @@ Automation targets of kind `Effect` already carry `track`, `slot` and
 `param`. The mixer delivers them to the insert's `setParameter(index, value)`,
 which now reaches the plugin. Offline rendering uses the same mixer path.
 
+## Same-toolchain ABI experiment
+
+To separate a host bug from a MinGW/MSVC boundary issue, `engine/tests/mini_plugin.cpp`
+is a minimal original VST3 plugin (single component, one automatable gain
+parameter, no editor) built by this same clang/MinGW toolchain:
+
+```powershell
+cmake -S engine -B engine/build-vst3 -DCASHOUT_BUILD_VST3_TEST_PLUGIN=ON
+cmake --build engine/build-vst3 --target cashout_mini_test
+```
+
+Current status: the target configures but does not build yet. The VST3 SDK's
+own `sdk` library fails to compile under MinGW in
+`public.sdk/source/vst/utility/alignedalloc.h:59`, which uses
+`std::aligned_alloc` - absent from MinGW's standard library (the SDK only
+special-cases `_MSC_VER`). Precise blocker; a documented SDK patch or a
+different allocator shim is the next step, not a host change.
+
+The option is OFF by default, so the product build is unaffected.
+
 ## Real-plugin verification (2026-12-09)
 
 `scripts/test_vst3_automation.py` starts the VST3-enabled engine, loads an

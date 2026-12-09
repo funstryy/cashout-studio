@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(cashout_engine CXX)
+project(cashout_engine VERSION 2.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -89,20 +89,29 @@ if(CASHOUT_ENGINE_VST3)
     # validators or GUI stack are wanted, and every one of them is build
     # time plus another way for the build to break.
     set(SMTG_ENABLE_VSTGUI_SUPPORT OFF CACHE BOOL "" FORCE)
-    # Off for the product. On only for the host/plugin ABI test:
+    set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
+    # The ABI experiment builds Cashout's own minimal test plugin
+    # (engine/tests/mini_plugin.cpp), not the SDK samples, so it does not need
+    # VSTGUI or the examples:
     #   cmake ... -DCASHOUT_BUILD_VST3_TEST_PLUGIN=ON
-    #   cmake --build ... --target again
-    option(CASHOUT_BUILD_VST3_TEST_PLUGIN "Build an SDK sample VST3 for host tests" OFF)
-    if(CASHOUT_BUILD_VST3_TEST_PLUGIN)
-        set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES ON CACHE BOOL "" FORCE)
-    else()
-        set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
-    endif()
+    #   cmake --build ... --target cashout_mini_test
+    option(CASHOUT_BUILD_VST3_TEST_PLUGIN "Build the minimal VST3 test plugin" OFF)
     set(SMTG_ENABLE_VST3_HOSTING_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(SMTG_CREATE_PLUGIN_LINK OFF CACHE BOOL "" FORCE)
     set(SMTG_RUN_VST_VALIDATOR OFF CACHE BOOL "" FORCE)
 
     add_subdirectory("${VST3_SDK_DIR}" vst3sdk EXCLUDE_FROM_ALL)
+
+    if(CASHOUT_BUILD_VST3_TEST_PLUGIN)
+        # The decisive host/plugin experiment: a plugin built with this same
+        # toolchain. Test-only, never installed.
+        smtg_add_vst3plugin(cashout_mini_test
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/mini_plugin.cpp"
+            "${VST3_SDK_DIR}/public.sdk/source/main/dllmain.cpp"
+        )
+        target_include_directories(cashout_mini_test PRIVATE "${VST3_SDK_DIR}")
+        target_link_libraries(cashout_mini_test PRIVATE sdk base pluginterfaces)
+    endif()
 
     target_sources(cashout_engine PRIVATE
         src/vst_insert.cpp
