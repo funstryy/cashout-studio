@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Clip } from '../../audio/timelineTypes'
+import DawButton from '../shared/daw/DawButton.vue'
 
 const MIN_CLIP_SEC = 0.05
 const SNAP_PX = 8
@@ -252,15 +253,20 @@ onBeforeUnmount(() => {
         <span class="truncate">{{ clip.sourceLabel }}</span>
         <span class="flex shrink-0 items-center gap-0.5">
           <span v-if="(clip.gain ?? 1) !== 1" class="tabular-nums text-[9px] text-accent2">{{ gainDb }} dB</span>
-          <button
-            type="button"
-            class="px-0.5 text-[9px] font-semibold"
-            :class="clip.muted ? 'text-status-failed' : 'text-text-faint hover:text-text'"
+          <DawButton
+            class="h-3 px-0.5"
+            :active="clip.muted"
+            accent="var(--color-status-failed)"
             :title="clip.muted ? 'Unmute' : 'Mute'"
             @pointerdown.stop
             @click.stop="emit('toggleMute')"
-          >M</button>
-          <button type="button" class="px-0.5 text-text-dim hover:text-status-failed" @pointerdown.stop @click.stop="emit('remove')">✕</button>
+          >M</DawButton>
+          <DawButton
+            variant="danger"
+            class="h-3 px-0.5"
+            @pointerdown.stop
+            @click.stop="emit('remove')"
+          >✕</DawButton>
         </span>
       </div>
       <canvas ref="canvasEl" class="min-h-0 w-full flex-1"></canvas>
