@@ -42,6 +42,9 @@ public:
     /** The controller's own count, or -1 when there is no controller. This
      *  separates "the plugin has none" from "the map could not read them". */
     int controllerParameterCount() const;
+    /** The result of component->getState() during the state handshake, or
+     *  -1 when it was never attempted. */
+    int componentStateResult() const;
     /** The count from the component cast to IEditController, or -1 if it is
      *  not one. Diagnoses whether the provider's controller is the right
      *  object. */

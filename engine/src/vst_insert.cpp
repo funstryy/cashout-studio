@@ -75,6 +75,10 @@ struct VstInsert::Impl {
     // connected. Automation addresses parameters by index; the plugin is
     // always addressed by ID.
     std::vector<ParamID> parameterIds;
+    // Result of component->getState() during the state handshake (-1 = not
+    // attempted). A failure here would explain a controller that never learns
+    // its parameters.
+    int componentStateResult{-1};
 
     std::string name{"plugin"};
     int channels{2};
@@ -253,7 +257,8 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
         // parameter list here, and doing it after setActive was too late.
         if (impl.controller && impl.component) {
             MemoryStream state;
-            if (impl.component->getState(&state) == kResultOk) {
+            impl.componentStateResult = static_cast<int>(impl.component->getState(&state));
+            if (impl.componentStateResult == kResultOk) {
                 state.seek(0, IBStream::kIBSeekSet, nullptr);
                 impl.controller->setComponentState(&state);
             }
@@ -390,8 +395,11 @@ std::string VstInsert::vtableEntry(int index) const {
 #endif
 }
 
-int VstInsert::componentParameterCount() const {
-    auto& impl = *impl_;
+int VstInsert::componentStateResult() const {
+    return impl_->componentStateResult;
+}
+
+int VstInsert::componentParameterCount() const {    auto& impl = *impl_;
     if (!impl.component) return -1;
     FUnknownPtr<IEditController> fromComponent(impl.component);
     return fromComponent ? static_cast<int>(fromComponent->getParameterCount()) : -1;

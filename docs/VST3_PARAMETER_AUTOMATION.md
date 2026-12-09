@@ -170,9 +170,19 @@ pureLimit (`purelimit.vst3+0xf49568` / `+0xef8bd0`), trueBalance
 MSVC-built controller reports count 0, before = after = 0, with distinct
 plugin-owned slots. Since it is universal across vendors, it points at how
 the host context or lifecycle interacts with MSVC-built controllers rather
-than at one plugin. The next diagnostic would be to report whether
-`component->getState()` succeeds (the state handshake may be silently
-failing), then query `IUnitInfo`/program data.
+than at one plugin.
+
+State-handshake check (`componentState` in the load reply):
+
+| Plugin | component->getState() | count |
+|---|---|---:|
+| Thorus | 0 (`kResultOk`) | 0 |
+| Cashout Mini Test | -2147467263 (`kNotImplemented`) | 1 |
+
+Thorus's component state was obtained and handed to the controller, and it
+still reports no parameters - so a failing handshake is not the explanation.
+The next diagnostic is `IUnitInfo` / program data, or a host context call
+that MSVC-built controllers rely on during initialization.
 
 One more discriminator, now in the load reply: the component cast to
 `IEditController`. It returns -1 for the commercial plugins, i.e. they are
