@@ -282,26 +282,23 @@ onMounted(loadRoots)
           </button>
 
           <template v-else>
-            <button
-              type="button"
-              class="shrink-0 text-[10px]"
-              :class="previewing === entry.path ? 'text-accent1' : 'text-text-faint hover:text-accent1'"
+            <DawButton
+              class="shrink-0"
+              :active="previewing === entry.path"
               :title="t('browser.preview')"
               @click="preview(entry)"
-            >{{ previewing === entry.path ? '■' : '▶' }}</button>
+            >{{ previewing === entry.path ? '■' : '▶' }}</DawButton>
             <span class="min-w-0 flex-1 truncate text-[11px] text-text-dim" :title="entry.path">
               {{ entry.name }}
             </span>
             <span class="shrink-0 text-[9px] tabular-nums text-text-faint">{{ sizeLabel(entry.size) }}</span>
-            <button
-              type="button"
-              class="shrink-0 rounded px-1 text-[10px] transition-opacity hover:text-accent1"
-              :class="props.alwaysShowPick
-                ? 'text-accent1 opacity-100'
-                : 'text-text-faint opacity-0 group-hover:opacity-100'"
+            <DawButton
+              class="shrink-0 transition-opacity"
+              :class="props.alwaysShowPick ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'"
+              :active="props.alwaysShowPick"
               :title="props.pickLabel || t('browser.add')"
               @click="emit('pick', { path: entry.path, name: entry.name })"
-            >+</button>
+            >+</DawButton>
           </template>
         </li>
       </ul>
@@ -313,14 +310,10 @@ onMounted(loadRoots)
           v-model="newRoot"
           type="text"
           :placeholder="t('browser.addFolder')"
-          class="min-w-0 flex-1 rounded border border-border bg-panel-2 px-1.5 py-1 text-[10px] text-text"
+          class="well min-w-0 flex-1 px-1.5 py-1 text-[10px] text-text"
           @keyup.enter="addRoot"
         />
-        <button
-          type="button"
-          class="rounded border border-border px-2 text-[10px] text-text-dim hover:text-text"
-          @click="addRoot"
-        >+</button>
+        <DawButton @click="addRoot">+</DawButton>
       </div>
       <p class="mt-1 text-[9px] leading-snug text-text-faint">{{ t('browser.dragHint') }}</p>
     </footer>
