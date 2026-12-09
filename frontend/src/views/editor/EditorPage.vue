@@ -19,6 +19,7 @@ import { migrateProject } from '../../audio/projectSchema'
 import DawNotice from '../../components/shared/daw/DawNotice.vue'
 import DawDialog from '../../components/shared/daw/DawDialog.vue'
 import DawButton from '../../components/shared/daw/DawButton.vue'
+import DawSelect from '../../components/shared/daw/DawSelect.vue'
 import { useVoiceRecorder } from '../../composables/useVoiceRecorder'
 import { encodeWav } from '../../audio/wavEncoder'
 import { encodeMp3 } from '../../audio/mp3Encoder'
@@ -1769,19 +1770,14 @@ onBeforeRouteLeave((_to, _from, next) => {
               dense
             >
               <template #actions>
-                <select
-                  v-model="exportFormat"
-                  class="rounded bg-panel-2 px-1.5 py-0.5 text-[10px] text-text"
-                >
-                  <option value="wav">WAV</option>
-                  <option value="mp3">MP3</option>
-                </select>
-                <button
-                  type="button"
-                  class="accent-gradient rounded px-2 py-0.5 text-[10px] disabled:opacity-50"
-                  :disabled="exporting"
-                  @click="doExport"
-                >{{ exporting ? t('editor.exporting') : t('editor.export') }}</button>
+                <DawSelect
+                  :model-value="exportFormat"
+                  :options="[{ value: 'wav', label: 'WAV' }, { value: 'mp3', label: 'MP3' }]"
+                  @update:model-value="exportFormat = $event === 'mp3' ? 'mp3' : 'wav'"
+                />
+                <DawButton variant="primary" :disabled="exporting" @click="doExport">
+                  {{ exporting ? t('editor.exporting') : t('editor.export') }}
+                </DawButton>
               </template>
               <MixerPanel
                 class="min-w-0 flex-1 border-0 bg-transparent"
