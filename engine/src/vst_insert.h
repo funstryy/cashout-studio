@@ -42,6 +42,10 @@ public:
     /** The controller's own count, or -1 when there is no controller. This
      *  separates "the plugin has none" from "the map could not read them". */
     int controllerParameterCount() const;
+    /** The count from the component cast to IEditController, or -1 if it is
+     *  not one. Diagnoses whether the provider's controller is the right
+     *  object. */
+    int componentParameterCount() const;
     /** The stable VST3 identity of a parameter, 0-based index. */
     std::uint32_t parameterId(int index) const;
     std::string parameterName(int index) const;

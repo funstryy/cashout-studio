@@ -122,6 +122,15 @@ Also tried and still returning zero: `setComponentHandler` with a minimal
 host-side `IComponentHandler` (now attached in `VstInsert::load`), and
 enumerating with `getParameterInfo` instead of `getParameterCount`.
 
+One more discriminator, now in the load reply: the component cast to
+`IEditController`. It returns -1 for the commercial plugins, i.e. they are
+properly split component/controller designs and the controller instance from
+`PlugProvider` is the only parameter source - and it still reports 0. The
+same host code sees the MinGW-built test plugin's parameter correctly, so the
+remaining explanation is at the MSVC/MinGW plugin boundary, not in Cashout's
+provider setup. Inspecting the vtable at runtime, or building the host with
+MSVC, are the next experiments; neither has been done.
+
 The existing `setParameter(id, value)` delivery path is implemented and
 compiles, but it must not be described as working until this test passes.
 

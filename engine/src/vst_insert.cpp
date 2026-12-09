@@ -335,6 +335,13 @@ int VstInsert::controllerParameterCount() const {
     return impl.controller ? static_cast<int>(impl.controller->getParameterCount()) : -1;
 }
 
+int VstInsert::componentParameterCount() const {
+    auto& impl = *impl_;
+    if (!impl.component) return -1;
+    FUnknownPtr<IEditController> fromComponent(impl.component);
+    return fromComponent ? static_cast<int>(fromComponent->getParameterCount()) : -1;
+}
+
 std::uint32_t VstInsert::parameterId(int index) const {
     auto& impl = *impl_;
     if (index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return 0;
