@@ -20,6 +20,7 @@ import * as projectsApi from '../../api/projects'
 import type { ProjectSummary } from '../../api/projects'
 import { parseInvite } from '../../api/collab'
 import { importFlp } from '../../api/importProject'
+import DawNotice from '../../components/shared/daw/DawNotice.vue'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -170,7 +171,7 @@ onMounted(load)
       </p>
 
       <p v-if="loading" class="text-xs text-text-dim">{{ t('common.loading') }}</p>
-      <p v-else-if="error" class="rounded-lg bg-status-failed/10 p-2 text-xs text-status-failed">{{ error }}</p>
+      <DawNotice v-else-if="error" tone="error">{{ error }}</DawNotice>
       <p
         v-else-if="projects.length === 0"
         class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-text-dim"

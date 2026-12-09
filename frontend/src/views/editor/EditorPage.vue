@@ -14,7 +14,11 @@ import type { EffectNode } from '../../audio/customEffects'
 import { DEFAULT_BPM, projectBpm, projectLoop } from '../../audio/timelineTypes'
 import { startMetronome, type MetronomeHandle } from '../../audio/metronome'
 import { clearAutosave, isRecoverable, readAutosave, writeAutosave } from '../../audio/projectAutosave'
+import type { AutosaveEntry } from '../../audio/projectAutosave'
 import { migrateProject } from '../../audio/projectSchema'
+import DawNotice from '../../components/shared/daw/DawNotice.vue'
+import DawDialog from '../../components/shared/daw/DawDialog.vue'
+import DawButton from '../../components/shared/daw/DawButton.vue'
 import { useVoiceRecorder } from '../../composables/useVoiceRecorder'
 import { encodeWav } from '../../audio/wavEncoder'
 import { encodeMp3 } from '../../audio/mp3Encoder'
@@ -852,15 +856,11 @@ async function load(): Promise<void> {
 
   // A snapshot from a previous run is offered only if it is recent and
   // actually differs from what was stored - otherwise every open would ask.
+  // The prompt is a dialog, not window.confirm: it is a decision about the
+  // user's work, and it belongs in the app's own language.
   const autosaved = readAutosave(store.projectId)
   if (autosaved && isRecoverable(autosaved, store.project)) {
-    const when = new Date(autosaved.savedAt).toLocaleString()
-    if (window.confirm(t('editor.recoverPrompt', { when }))) {
-      store.project = migrateProject(autosaved.project)
-      store.commitSnapshot()
-    } else {
-      clearAutosave(store.projectId)
-    }
+    recovery.value = { entry: autosaved, when: new Date(autosaved.savedAt).toLocaleString() }
   }
   buffers.value = await engine.decodeAll(store.project)
   engine.ensureGraph(store.project)
@@ -1123,11 +1123,25 @@ function onBeforeUnload(e: BeforeUnloadEvent) {
 //
 // Written only while the project is dirty, and kept out of the project
 // library: it is a recovery copy, not a project. See audio/projectAutosave.ts.
+/** A recovery snapshot waiting for the user's decision, if any. */
+const recovery = ref<{ entry: AutosaveEntry; when: string } | null>(null)
+
+function restoreRecovery(): void {
+  if (!recovery.value) return
+  store.project = migrateProject(recovery.value.entry.project)
+  store.commitSnapshot()
+  recovery.value = null
+}
+
+function discardRecovery(): void {
+  clearAutosave(store.projectId)
+  recovery.value = null
+}
+
 const AUTOSAVE_MS = 60_000
 let autosaveTimer: number | undefined
 
-function autosaveNow(): void {
-  if (!store.dirty || store.loading) return
+function autosaveNow(): void {  if (!store.dirty || store.loading) return
   writeAutosave({
     projectId: store.projectId,
     projectName: store.projectName,
@@ -1558,7 +1572,8 @@ onBeforeRouteLeave((_to, _from, next) => {
       />
 
       <p v-if="store.loading || loadingAudio" class="text-xs text-text-dim">{{ t('common.loading') }}</p>
-      <p v-if="recordError" class="rounded bg-status-failed/10 px-2 py-1 text-xs text-status-failed">{{ recordError }}</p>
+      <DawNotice v-if="recordError" tone="error">{{ recordError }}</DawNotice>
+      <DawNotice v-if="store.error" tone="error" dismissible @dismiss="store.error = null">{{ store.error }}</DawNotice>
     </header>
 
     <div class="flex min-h-0 flex-1">
@@ -1783,7 +1798,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                 @open-plugins="(p) => { pluginLaneIndex = p.laneIndex; pluginPreselect = p.pluginPath ?? null }"
               />
             </PanelFrame>
-            <p v-if="exportError" class="rounded-lg bg-status-failed/10 p-2 text-xs text-status-failed">{{ exportError }}</p>
+            <DawNotice v-if="exportError" tone="error">{{ exportError }}</DawNotice>
             <p v-if="exportedOk" class="rounded-lg bg-panel-2 p-2 text-xs text-text-dim">{{ t('editor.exportedAsNewTrack') }}</p>
           </div>
           <div v-show="dockTab === 'rack'" class="flex min-h-0 flex-1 flex-col p-1.5">
@@ -1896,6 +1911,16 @@ onBeforeRouteLeave((_to, _from, next) => {
     </div>
 
     <LibraryPicker v-if="pickerOpenForNewLane" @pick="onPickForNewLane" @close="pickerOpenForNewLane = false" />
+
+    <!-- Recovery: a decision about someone's unsaved work, in the app's own
+         language rather than a browser confirm. -->
+    <DawDialog v-if="recovery" :title="t('editor.recoverTitle')" width="460px" @close="discardRecovery">
+      <p class="text-xs leading-relaxed text-text-dim">{{ t('editor.recoverPrompt', { when: recovery.when }) }}</p>
+      <template #footer>
+        <DawButton @click="discardRecovery">{{ t('editor.recoverDiscard') }}</DawButton>
+        <DawButton variant="primary" @click="restoreRecovery">{{ t('editor.recoverRestore') }}</DawButton>
+      </template>
+    </DawDialog>
   </div>
 
     <div
