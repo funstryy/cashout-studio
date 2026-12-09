@@ -14,6 +14,7 @@
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "pluginterfaces/vst/ivstunits.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstnoteexpression.h"
 #include "public.sdk/source/vst/hosting/eventlist.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/hosting/module.h"
@@ -215,6 +216,20 @@ struct VstInsert::Impl {
     void collectNoteEvents(std::uint32_t frames);
     // The plugin's MIDI-CC-to-parameter map, when it publishes one.
     FUnknownPtr<IMidiMapping> midiMapping;
+    // Per-note expression support, when the plugin publishes it.
+    FUnknownPtr<INoteExpressionController> noteExpressions;
+    // Expression values waiting for the next block. Like the parameter moves:
+    // a flag plus plain fields, consumed on the audio thread.
+    struct PendingExpression {
+        std::atomic<bool> set{false};
+        int channel{0};
+        int key{60};
+        int typeId{0};
+        int offset{0};
+        double value{0.0};
+    };
+    static constexpr int kMaxPendingExpressions = 64;
+    PendingExpression pendingExpressions[kMaxPendingExpressions];
     // Host objects the plugin requested while initializing (LoggingHost).
     int hostRequests{0};
     int hostCreated{0};
@@ -406,6 +421,31 @@ void VstInsert::Impl::collectNoteEvents(std::uint32_t frames) {
     }
     pendingCount = 0;
 
+    // Per-note expressions: the plugin addresses them by noteId, so it is
+    // resolved here against the notes that are actually sounding (the caller
+    // knows the key, the audio thread knows the id).
+    for (int i = 0; i < kMaxPendingExpressions; ++i) {
+        auto& pending = pendingExpressions[i];
+        if (!pending.set.load(std::memory_order_acquire)) continue;
+        int noteId = -1;
+        for (int n = 0; n < soundingCount; ++n) {
+            if (sounding[n].channel == pending.channel && sounding[n].key == pending.key) {
+                noteId = sounding[n].noteId;
+                break;
+            }
+        }
+        if (noteId >= 0) {
+            Event event{};
+            event.type = Event::kNoteExpressionValueEvent;
+            event.sampleOffset = (std::max)(0, (std::min)(pending.offset, static_cast<int>(frames) - 1));
+            event.noteExpressionValue.typeId = static_cast<NoteExpressionTypeID>(pending.typeId);
+            event.noteExpressionValue.noteId = noteId;
+            event.noteExpressionValue.value = pending.value;
+            push(event.sampleOffset, event);
+        }
+        pending.set.store(false, std::memory_order_release);
+    }
+
     // A plugin expects events in time order; insertion sort on a small array.
     for (int i = 1; i < queuedCount; ++i) {
         const Queued key = queued[i];
@@ -525,6 +565,12 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
         }
         if (!impl.midiMapping && impl.component) {
             impl.midiMapping = FUnknownPtr<IMidiMapping>(impl.component);
+        }
+        if (impl.controller) {
+            impl.noteExpressions = FUnknownPtr<INoteExpressionController>(impl.controller);
+        }
+        if (!impl.noteExpressions && impl.component) {
+            impl.noteExpressions = FUnknownPtr<INoteExpressionController>(impl.component);
         }
         if (!impl.component) {
             error = "plugin exposes no component";
@@ -686,6 +732,45 @@ void VstInsert::controlChange(int channel, int controller, float value) {
     }
     // MidiEvent values are already normalised 0..1, like VST3 parameters.
     setParameter(static_cast<std::uint32_t>(id), static_cast<double>(value));
+}
+
+int VstInsert::expressionCount() const {
+    auto& impl = *impl_;
+    return impl.noteExpressions ? impl.noteExpressions->getNoteExpressionCount(0, 0) : -1;
+}
+
+bool VstInsert::expressionInfo(int index, int& typeId, std::string& title, double& minimum,
+                               double& maximum, double& defaultValue) const {
+    auto& impl = *impl_;
+    if (!impl.noteExpressions) return false;
+    NoteExpressionTypeInfo info{};
+    if (impl.noteExpressions->getNoteExpressionInfo(0, 0, index, info) != kResultOk) return false;
+    typeId = static_cast<int>(info.typeId);
+    // Titles are ASCII in practice; UTF-16 code units above ASCII are dropped.
+    title.clear();
+    for (int i = 0; i < 128 && info.title[i] != 0; ++i) {
+        title.push_back(static_cast<char>(info.title[i]));
+    }
+    minimum = info.valueDesc.minimum;
+    maximum = info.valueDesc.maximum;
+    defaultValue = info.valueDesc.defaultValue;
+    return true;
+}
+
+void VstInsert::noteExpression(int channel, int key, int typeId, double value, int sampleOffset) {
+    auto& impl = *impl_;
+    for (int i = 0; i < Impl::kMaxPendingExpressions; ++i) {
+        bool expected = false;
+        if (impl.pendingExpressions[i].set.compare_exchange_strong(expected, false)) {
+            impl.pendingExpressions[i].channel = channel;
+            impl.pendingExpressions[i].key = key;
+            impl.pendingExpressions[i].typeId = typeId;
+            impl.pendingExpressions[i].offset = sampleOffset;
+            impl.pendingExpressions[i].value = value;
+            impl.pendingExpressions[i].set.store(true, std::memory_order_release);
+            break;
+        }
+    }
 }
 
 int VstInsert::parameterCount() const {

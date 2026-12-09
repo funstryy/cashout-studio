@@ -82,6 +82,16 @@ public:
     std::string getState();
     /** Restores a state produced by getState(). Returns false on bad data. */
     bool setState(const std::string& hex);
+    /** Note-expression types the plugin supports, or -1 without
+     *  INoteExpressionController. */
+    int expressionCount() const;
+    /** One type: id, title, value range. False when the plugin refuses. */
+    bool expressionInfo(int index, int& typeId, std::string& title, double& minimum,
+                        double& maximum, double& defaultValue) const;
+    /** Queues a per-note expression for the sounding note on `key`. The note
+     *  id is resolved on the audio thread when the event is built. */
+    void noteExpression(int channel, int key, int typeId, double value, int sampleOffset);
+
     /** The stable VST3 identity of a parameter, 0-based index. */
     std::uint32_t parameterId(int index) const;
     std::string parameterName(int index) const;

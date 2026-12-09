@@ -13,6 +13,7 @@
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstnoteexpression.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/vstspeaker.h"
 
@@ -37,8 +38,11 @@ void logLine(const std::string& line) {
     out << line << '\n';
 }
 
-class MiniProcessor final : public SingleComponentEffect, public IMidiMapping {
+class MiniProcessor final : public SingleComponentEffect, public IMidiMapping,
+                            public INoteExpressionController {
 public:
+    static constexpr NoteExpressionTypeID kGainModId = kCustomStart + 1;
+
     static FUnknown* createInstance(void*) { return static_cast<IAudioProcessor*>(new MiniProcessor()); }
 
     tresult PLUGIN_API initialize(FUnknown* context) override {
@@ -59,7 +63,49 @@ public:
             addRef();
             return kResultOk;
         }
+        if (FUnknownPrivate::iidEqual(iid, INoteExpressionController::iid)) {
+            *obj = static_cast<INoteExpressionController*>(this);
+            addRef();
+            return kResultOk;
+        }
         return SingleComponentEffect::queryInterface(iid, obj);
+    }
+
+    // One per-note expression, so the host's enumeration and delivery have
+    // something real to talk to.
+    int32 PLUGIN_API getNoteExpressionCount(int32 busIndex, int16 channel) override {
+        (void) channel;
+        return busIndex == 0 ? 1 : 0;
+    }
+
+    tresult PLUGIN_API getNoteExpressionInfo(int32 busIndex, int16 channel,
+                                            int32 noteExpressionIndex,
+                                            NoteExpressionTypeInfo& info) override {
+        (void) channel;
+        if (busIndex != 0 || noteExpressionIndex != 0) return kResultFalse;
+        info = NoteExpressionTypeInfo{};
+        info.typeId = kGainModId;
+        UString(info.title, 128).assign(USTRING("Gain mod"));
+        UString(info.shortTitle, 128).assign(USTRING("Gain"));
+        UString(info.units, 128).assign(USTRING("%"));
+        info.unitId = -1;
+        info.valueDesc.defaultValue = 0.5;
+        info.valueDesc.minimum = 0.0;
+        info.valueDesc.maximum = 1.0;
+        info.valueDesc.stepCount = 0;
+        info.associatedParameterId = kNoParamId;
+        info.flags = NoteExpressionTypeInfo::kIsBipolar;
+        return kResultOk;
+    }
+
+    tresult PLUGIN_API getNoteExpressionStringByValue(int32, int16, NoteExpressionTypeID,
+                                                     NoteExpressionValue, String128) override {
+        return kResultFalse;
+    }
+
+    tresult PLUGIN_API getNoteExpressionValueByString(int32, int16, NoteExpressionTypeID,
+                                                     const TChar*, NoteExpressionValue&) override {
+        return kResultFalse;
     }
 
     // Mod wheel drives the Gain parameter: the host turns CC1 into a
@@ -117,6 +163,11 @@ public:
                             std::to_string(event.noteOff.channel) + " @" +
                             std::to_string(event.sampleOffset) + " id " +
                             std::to_string(event.noteOff.noteId));
+                } else if (event.type == Event::kNoteExpressionValueEvent) {
+                    logLine("expr " + std::to_string(event.noteExpressionValue.typeId) + " " +
+                            std::to_string(event.noteExpressionValue.noteId) + " " +
+                            std::to_string(event.noteExpressionValue.value) + " @" +
+                            std::to_string(event.sampleOffset));
                 } else {
                     logLine("event " + std::to_string(event.type) + " @" +
                             std::to_string(event.sampleOffset));

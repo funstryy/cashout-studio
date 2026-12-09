@@ -1258,6 +1258,52 @@ std::string Engine::handle(const std::string& line) {
         return reply(true);
     }
 
+    if (cmd == "insertExpressions") {
+        // Note-expression types the plugin supports, for the UI and tests.
+        const int track = static_cast<int>(integer("track", 0));
+        const int slot = static_cast<int>(integer("slot", 0));
+        auto it = vstSlots_.find({track, slot});
+        if (it == vstSlots_.end()) return reply(false, "no VST3 insert in that slot");
+        VstInsert* vst = it->second;
+        const int count = vst->expressionCount();
+        json::Writer w;
+        w.openObject()
+            .field("ok", true)
+            .field("count", static_cast<long long>(count))
+            .openArray("expressions");
+        for (int i = 0; i < count; ++i) {
+            int typeId = 0;
+            std::string title;
+            double minimum = 0, maximum = 0, defaultValue = 0;
+            if (!vst->expressionInfo(i, typeId, title, minimum, maximum, defaultValue)) continue;
+            w.openObject()
+                .field("index", static_cast<long long>(i))
+                .field("typeId", static_cast<long long>(typeId))
+                .field("title", title)
+                .field("min", minimum)
+                .field("max", maximum)
+                .field("default", defaultValue)
+                .closeObject();
+        }
+        w.closeArray().closeObject();
+        return w.str();
+    }
+
+    if (cmd == "insertExpression") {
+        // A per-note expression for the note sounding on `key`.
+        const int track = static_cast<int>(integer("track", 0));
+        const int slot = static_cast<int>(integer("slot", 0));
+        auto it = vstSlots_.find({track, slot});
+        if (it == vstSlots_.end()) return reply(false, "no VST3 insert in that slot");
+        it->second->noteExpression(
+            static_cast<int>(integer("channel", 0)),
+            static_cast<int>(integer("key", 60)),
+            static_cast<int>(integer("typeId", 0)),
+            number("value", 0.5),
+            static_cast<int>(integer("offset", 0)));
+        return reply(true);
+    }
+
     if (cmd == "insertState") {
         // The plugin's own state, for saving it in the project.
         const int track = static_cast<int>(integer("track", 0));

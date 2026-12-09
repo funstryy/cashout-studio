@@ -113,6 +113,7 @@ def main() -> int:
         env["CASHOUT_MINI_LOG"] = str(log)
         restored: dict = {}
         gain = None
+        expression_type = None
         engine = Engine(engine_path, args.port, env)
         try:
             engine.call(cmd="load", id="tone", path=str(tone))
@@ -141,6 +142,19 @@ def main() -> int:
             # Apply the arming command on the audio thread before injecting:
             # the MIDI drain runs before the block's command drain.
             engine.call(cmd="track", index=0, armed=True)
+            engine.call(cmd="renderRack", path=str(rendered), seconds=0.05, bpm=120)
+
+            # Per-note expression: enumerate the plugin's types, hold a note
+            # so there is something to address, then send a value for it.
+            expressions = engine.call(cmd="insertExpressions", track=0, slot=0)
+            print("expressions:", expressions)
+            expression_type = (expressions.get("expressions") or [{}])[0].get("typeId")
+            engine.call(cmd="midiInject", status=0x90, data1=62, data2=100)
+            engine.call(cmd="renderRack", path=str(rendered), seconds=0.05, bpm=120)
+            engine.call(cmd="insertExpression", track=0, slot=0, key=62,
+                        typeId=expression_type, value=0.35, offset=0)
+            engine.call(cmd="renderRack", path=str(rendered), seconds=0.05, bpm=120)
+            engine.call(cmd="midiInject", status=0x80, data1=62, data2=0)
             engine.call(cmd="renderRack", path=str(rendered), seconds=0.05, bpm=120)
 
             engine.call(cmd="midiInject", status=0x90, data1=60, data2=100)  # note on
@@ -203,6 +217,20 @@ def main() -> int:
         state_ok = restored.get("ok") and gain is not None and abs(float(gain) - 0.9) < 0.01
         print(("PASS: " if state_ok else "FAIL: ") + "plugin state was saved and restored")
         failed = failed or not state_ok
+
+        # The expression must reference the note it was sent for, by id.
+        held_ids = [int(v) for v in re.findall(r"noteOn 62 [0-9.]+ 0 @\d+ id (\d+)", received)]
+        expr_lines = re.findall(r"expr (\d+) (\d+) ([0-9.]+) @(\d+)", received)
+        expr_ok = (
+            bool(held_ids)
+            and expression_type is not None
+            and any(int(type_id) == expression_type
+                    and int(note_id) in held_ids
+                    and abs(float(value) - 0.35) < 0.01
+                    for type_id, note_id, value, _ in expr_lines)
+        )
+        print(("PASS: " if expr_ok else "FAIL: ") + "note expression reached the plugin for its note")
+        failed = failed or not expr_ok
 
         # Two overlapping notes of the same key must carry different ids, and
         # each note off must carry the id of the note it ends.

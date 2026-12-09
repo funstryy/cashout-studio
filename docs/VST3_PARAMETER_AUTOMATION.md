@@ -399,8 +399,20 @@ table for their scheduled releases.
 Verified by `scripts/test_vst3_midi.py`: two overlapping notes of key 60
 arrive with distinct ids and each note off matches one of them.
 
-Per-note *expression* values are not sent yet: the host can now address a note
-by id, but the project has no expression data or UI to source them from.
+### Note expression delivery
+
+`VstInsert` exposes the plugin's `INoteExpressionController` types
+(`insertExpressions` lists id, title and range) and delivers
+`kNoteExpressionValueEvent` for a sounding note: `insertExpression` takes the
+note's key, resolves its unique id on the audio thread, and queues the event
+with its sample offset.
+
+Verified by `scripts/test_vst3_midi.py` with the mini plugin, which publishes
+one "Gain mod" expression (type 100001): after a held note on key 62 the log
+shows `expr 100001 1 0.350000 @0` - the value arrived for that note's id.
+
+The project still has no expression data model or UI, so nothing in the app
+sources expression values yet; the engine protocol and host side are ready.
 
 ## Plugin state save/restore (2026-12-09)
 
