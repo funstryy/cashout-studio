@@ -18,7 +18,7 @@ Classifications: **Direct reuse**, **Adaptation**, **Refactor**,
 | Rack renderer | `src/core/RackRenderer.*` | Chunked multi-threaded rendering | core | Cashout mixer + Web engine | **Incompatible as a drop-in** (threading/device model) | two engines | Not integrated |
 | Built-in instruments | `src/core/Instruments.*`, `Slayer`, `Kepler`, ... | Full synth/sampler set | core + third_party | sampler only | **Adaptation** (large) | licensing is fine (AGPL), effort is large | Not implemented |
 | Built-in effects | `src/core/Effects.*` | Effect set | core | mastering + Web primitives | **Adaptation** | large | Not implemented |
-| Plugin host | `src/engine/PluginHost.*`, `ClapFormat` | VST3/CLAP hosting, sandbox | JUCE | VST3 host (`host/`) | **Cashout retained**; LYNX as design reference | JUCE dependency | Cashout VST3 host kept |
+| Plugin host | `src/engine/PluginHost.*`, `ClapFormat` | VST3/CLAP hosting, sandbox | JUCE | VST3 host (`host/`, `engine/src/vst_insert.cpp`) | **Cashout retained**; LYNX as design reference | JUCE dependency; no portable LYNX VST3 source | Cashout VST3 host kept - see `docs/LYNX_VST3_AUDIT.md` |
 | Audio device | `src/engine/AudioEngine.*` | JUCE device + ASIO | JUCE | WASAPI engine | **Incompatible**: Cashout owns its device | duplicate device owner | Cashout retained |
 | Project file | `src/engine/ProjectFile.*` | `.lynx` versioned JSON | engine | SQLite project JSON + schema v2 | **Cashout retained** | migration | Cashout's format is authoritative |
 | MIDI import | `src/core/MidiImport.*` | MIDI parsing | core | `midiFile.ts` (Cashout) | **Replacement** | - | Cashout's implementation retained |
