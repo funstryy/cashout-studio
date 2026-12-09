@@ -270,3 +270,49 @@ Handing the controller a correctly reference-counted IMessage
 crashes it. The plugin is not asking for "a message"; it expects an object of
 its own message class id, which a host cannot create. The attempt has been
 reverted; the engine is stable and the request is recorded as `hostCreated: -1`.
+
+## Resolution: the missing host context (2026-12-09)
+
+This supersedes the "expects its own message class" conclusion above.
+
+**The requested class id is plain `IMessage`.** The insert reply now carries
+`hostRequestCid`, the raw 16 TUID bytes of the last refused request. For
+pureLimit it is `3b036f93c0c6db47bb0882f813c1e613`. On a COM-compatible
+Windows build `INLINE_UID` lays `DECLARE_CLASS_IID (IMessage, 0x936F033B,
+0xC6C047DB, 0xBB0882F8, 0x13C1E613)` out as exactly those bytes. The plugin
+was asking for the SDK's own `IMessage`, not a private class.
+
+**Why it was refused.** `HostApplication::createInstance` creates a
+`HostMessage` when `cid == iid == IMessage::iid`, so the SDK would have
+satisfied the request. The refusal came from Cashout's `LoggingHost` wrapper:
+nothing ever installs a plugin context in `PluginContextFactory`, so its
+`inner` pointer (and the cached `app_`) was null and it answered
+`kNotImplemented` for every request. The SDK's `HostApplication` singleton
+already existed in `vst_insert.cpp` but was never installed.
+
+**Fix.** `loggingHost()` falls back to that singleton when no context is
+installed (`if (!inner) inner = &hostApplication ();`), then installs the
+wrapper as before. One line of real change, plus the diagnostics.
+
+**Result after the fix** (same acceptance test, `test_vst3_automation.py`):
+
+| Plugin | parameters | change | RMS |
+|---|---:|---|---|
+| Cashout Mini Test (MinGW) | 1 | Gain | 0.16522 → 0.21551 (23.3%) |
+| Bertom VocalCompressor | 5+ | Compress | 0.50564 → 0.22151 (56.2%) |
+| Gatelab 2 | 8+ | Dry Wet | 0.22893 → 0.22378 (2.2%) |
+| pureLimit | 7 | none audible | 0.16334 constant |
+| Thorus | 2091 | none audible | 0.23246 constant |
+
+The acceptance criterion is met: the test passes on commercial plugins. The
+zero-parameter result was a Cashout host-context bug, not an ABI boundary.
+
+**Open, plugin-specific:** pureLimit and Thorus enumerate their parameters and
+receive the host's changes (`changeBlocks` in `insertProbe` shows 32 delivered
+blocks), but their DSP output does not react in an offline render. That is
+their own automation behavior, not the host's enumeration. trueBalance crashes
+the engine process during load - plugin crash isolation is still an open
+requirement of the root specification.
+
+Diagnostics kept for future work: `hostRequestCid` in the insert reply, and
+`processCalls` / `changeBlocks` / `lastChangeId` in `insertProbe`.

@@ -1160,6 +1160,7 @@ std::string Engine::handle(const std::string& line) {
             .field("componentState", static_cast<long long>(inserts_.back()->componentStateResult()))
             .field("hostRequests", static_cast<long long>(inserts_.back()->hostRequests()))
             .field("hostCreated", static_cast<long long>(inserts_.back()->hostCreated()))
+            .field("hostRequestCid", inserts_.back()->hostRequestCid())
             .field("units", static_cast<long long>(inserts_.back()->unitCount()))
             .field("programs", static_cast<long long>(inserts_.back()->programListCount()))
             .closeObject();
@@ -1221,6 +1222,9 @@ std::string Engine::handle(const std::string& line) {
             .field("count", static_cast<long long>(vst->controllerParameterCount()))
             .field("before", before)
             .field("after", after)
+            .field("processCalls", static_cast<long long>(vst->processCalls()))
+            .field("changeBlocks", static_cast<long long>(vst->changeBlocks()))
+            .field("lastChangeId", static_cast<long long>(vst->lastChangeId()))
             .field("vtableModule", vst->vtableModule())
             .field("slot0", vst->vtableEntry(0))
             .field("slot8", vst->vtableEntry(8))

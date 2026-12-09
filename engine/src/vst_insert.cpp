@@ -24,6 +24,14 @@ using namespace Steinberg::Vst;
 
 namespace {
 
+// One host application object for every plugin in the process. The SDK hands
+// this to each plugin as its host context; plugins query it for interfaces
+// (IMessage, IAttributeList, ...) and expect it to outlive them.
+HostApplication& hostApplication() {
+    static HostApplication instance;
+    return instance;
+}
+
 // The host side of IComponentHandler: a plugin calls back here when its editor
 // edits a parameter. The editor host in Cashout is a separate process today, so
 // this only needs to satisfy the contract; automation state is not driven from
@@ -46,6 +54,21 @@ public:
     tresult PLUGIN_API endEdit (ParamID) override { return kResultOk; }
     tresult PLUGIN_API restartComponent (int32) override { return kResultOk; }
 };
+
+// The raw 16 TUID bytes as 32 hex characters, in declaration order. Enough to
+// identify a requested class id against the SDK headers without guessing a
+// GUID's field endianness.
+std::string tuidText (const TUID tuid) {
+    static const char* digits = "0123456789abcdef";
+    std::string text;
+    text.reserve (32);
+    for (int i = 0; i < 16; ++i) {
+        const unsigned char byte = static_cast<unsigned char> (tuid[i]);
+        text.push_back (digits[byte >> 4]);
+        text.push_back (digits[byte & 0x0f]);
+    }
+    return text;
+}
 
 // Wraps the SDK's host application to count the objects a plugin asks the
 // host to create during initialization. Unlike the first attempt, this one
@@ -92,12 +115,16 @@ public:
         else if (FUnknownPrivate::iidEqual (iid, IAttributeList::iid)) code = 2;
         else if (FUnknownPrivate::iidEqual (iid, IPlugInterfaceSupport::iid)) code = 3;
         created_ = -code;
+        // The class id the plugin asked for. It is the missing half of the
+        // diagnostic: the iid says which interface, this says whose object.
+        requestCid_ = tuidText (cid);
         return result;
     }
 
-    void reset () { requests_ = 0; created_ = 0; }
+    void reset () { requests_ = 0; created_ = 0; requestCid_.clear (); }
     int requests () const { return requests_; }
     int created () const { return created_; }
+    const std::string& requestCid () const { return requestCid_; }
 
 private:
     IPtr<FUnknown> inner_;
@@ -105,11 +132,17 @@ private:
     std::atomic<int> refs_{1};
     std::atomic<int> requests_{0};
     std::atomic<int> created_{0};
+    std::string requestCid_;
 };
 
 LoggingHost* loggingHost () {
     static LoggingHost* host = [] {
         FUnknown* inner = PluginContextFactory::instance ().getPluginContext ();
+        // Nothing installs a context at startup, so without this fallback the
+        // wrapper has nothing to forward createInstance to and every plugin
+        // request is refused - which is exactly what the commercial
+        // controllers were seeing.
+        if (!inner) inner = &hostApplication ();
         auto* wrapper = new LoggingHost (inner);
         PluginContextFactory::instance ().setPluginContext (wrapper);
         return wrapper;
@@ -120,17 +153,6 @@ LoggingHost* loggingHost () {
 } // namespace
 
 namespace cashout {
-namespace {
-
-// One host application object for every plugin in the process. The SDK hands
-// this to each plugin as its host context; plugins query it for interfaces
-// and expect it to outlive them.
-HostApplication& hostApplication() {
-    static HostApplication instance;
-    return instance;
-}
-
-}  // namespace
 
 struct VstInsert::Impl {
     VST3::Hosting::Module::Ptr module;
@@ -153,6 +175,13 @@ struct VstInsert::Impl {
     // Host objects the plugin requested while initializing (LoggingHost).
     int hostRequests{0};
     int hostCreated{0};
+    std::string hostRequestCid;
+    // Parameter delivery counters: did the pending moves actually reach the
+    // processor as IParameterChanges? Read by the control thread, written by
+    // the audio thread, hence atomics.
+    std::atomic<int> processCalls{0};
+    std::atomic<int> changeBlocks{0};
+    std::atomic<std::uint32_t> lastChangeId{0};
 
     std::string name{"plugin"};
     int channels{2};
@@ -304,6 +333,7 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
         }
         impl.hostRequests = loggingHost()->requests();
         impl.hostCreated = loggingHost()->created();
+        impl.hostRequestCid = loggingHost()->requestCid();
         impl.component = impl.provider->getComponentPtr();
         impl.controller = impl.provider->getControllerPtr();
         // Some plugins implement the edit controller on the component itself,
@@ -478,6 +508,10 @@ int VstInsert::componentStateResult() const {
 
 int VstInsert::hostRequests() const { return impl_->hostRequests; }
 int VstInsert::hostCreated() const { return impl_->hostCreated; }
+std::string VstInsert::hostRequestCid() const { return impl_->hostRequestCid; }
+int VstInsert::processCalls() const { return impl_->processCalls.load(); }
+int VstInsert::changeBlocks() const { return impl_->changeBlocks.load(); }
+int VstInsert::lastChangeId() const { return static_cast<int>(impl_->lastChangeId.load()); }
 
 int VstInsert::unitCount() const {
     auto& impl = *impl_;
@@ -545,6 +579,7 @@ float VstInsert::parameterValue(int index) const {
 
 void VstInsert::process(float* const* channels, int channelCount, std::uint32_t frames) {    auto& impl = *impl_;
     if (!impl.active || impl.processor == nullptr) return;
+    impl.processCalls.fetch_add(1, std::memory_order_relaxed);
     if (frames > impl.maxFrames) frames = impl.maxFrames;
 
     const int useChannels = (std::min)(channelCount, impl.channels);
@@ -564,9 +599,11 @@ void VstInsert::process(float* const* channels, int channelCount, std::uint32_t 
             int32 pointIndex = 0;
             queue->addPoint(0, impl.pending[i].value, pointIndex);
             haveChanges = true;
+            impl.lastChangeId.store(impl.pending[i].id, std::memory_order_relaxed);
         }
         impl.pending[i].set.store(false, std::memory_order_release);
     }
+    if (haveChanges) impl.changeBlocks.fetch_add(1, std::memory_order_relaxed);
 
     ProcessData data{};
     data.processMode = kRealtime;

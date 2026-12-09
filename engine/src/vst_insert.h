@@ -57,6 +57,15 @@ public:
      *  succeeded (host-context instrumentation). */
     int hostRequests() const;
     int hostCreated() const;
+    /** The class id (32 hex chars) of the last object the plugin asked the
+     *  host to create, empty if it made no request. */
+    std::string hostRequestCid() const;
+    /** Parameter-delivery counters for the automation investigation: how many
+     *  process() calls ran, how many carried parameter changes, and the id of
+     *  the last change handed to the processor. */
+    int processCalls() const;
+    int changeBlocks() const;
+    int lastChangeId() const;
     /** The stable VST3 identity of a parameter, 0-based index. */
     std::uint32_t parameterId(int index) const;
     std::string parameterName(int index) const;

@@ -151,6 +151,7 @@ def main() -> int:
                     if not reply.get("ok"):
                         break
                     levels.append(read_rms(rendered))
+                print(f"    {p['name']}: {['%.5f' % level for level in levels]}")
                 if len(levels) < 2 or max(levels) < 1e-5:
                     continue
                 change = abs(levels[0] - levels[1]) / max(levels[0], levels[1])
@@ -160,6 +161,7 @@ def main() -> int:
                         f"{levels[0]:.5f} -> {levels[1]:.5f} ({change * 100:.1f}%)"
                     )
                     return 0
+            print("after:", engine.call(cmd="insertProbe", track=0, slot=0))
             print("FAIL: no parameter changed the rendered audio")
             return 1
         finally:
