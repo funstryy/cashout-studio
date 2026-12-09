@@ -27,6 +27,7 @@ import { useOrchestratorStore } from '../../stores/orchestrator'
 import { useDawShortcuts, type DawTool } from '../../composables/useDawShortcuts'
 import { useNativeTransport } from '../../composables/useNativeTransport'
 import * as tracksApi from '../../api/tracks'
+import * as vstInsertApi from '../../api/vstInsert'
 import TimelineLane from '../../components/editor/TimelineLane.vue'
 import LibraryPicker from '../../components/editor/LibraryPicker.vue'
 import PluginRack from '../../components/editor/PluginRack.vue'
@@ -471,7 +472,9 @@ async function applyPlugin(payload: {
   params: Record<string, number>
   stateKey: string
   label: string
+  live?: boolean
 }) {
+  if (payload.live) return applyPluginLive(payload)
   const laneIndex = pluginLaneIndex.value
   if (laneIndex == null) return
   const lane = store.project.lanes[laneIndex]
@@ -521,6 +524,39 @@ async function applyPlugin(payload: {
       stateKey: payload.stateKey,
       appliedAt: new Date().toISOString(),
     })
+    store.commitSnapshot()
+    pluginLaneIndex.value = null
+  } catch (err) {
+    pluginError.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    pluginBusy.value = false
+  }
+}
+
+/**
+ * Inserts a plugin into the native engine's live path.
+ *
+ * The plugin runs for real, so what is stored is not a rendered take but a
+ * reference plus its state: the state is captured from the engine when the
+ * project is saved, and handed back when it is reopened.
+ */
+async function applyPluginLive(payload: { pluginPath: string; label: string }): Promise<void> {
+  const laneIndex = pluginLaneIndex.value
+  if (laneIndex == null) return
+  const lane = store.project.lanes[laneIndex]
+  if (!lane) return
+
+  pluginBusy.value = true
+  pluginError.value = ''
+  try {
+    const used = new Set((lane.vstInserts ?? []).map((entry) => entry.slot))
+    let slot = 0
+    while (used.has(slot)) slot += 1
+    const loaded = await vstInsertApi.insertVst(laneIndex, slot, payload.pluginPath)
+    lane.vstInserts = [
+      ...(lane.vstInserts ?? []),
+      { slot, path: payload.pluginPath, name: loaded.name || payload.label, state: '' },
+    ]
     store.commitSnapshot()
     pluginLaneIndex.value = null
   } catch (err) {
@@ -813,8 +849,44 @@ async function onPickForNewLane(payload: { sourceUrl: string; sourceLabel: strin
   store.addClip(lane.id, clip)
 }
 
+/**
+ * The live VSTs' state lives in the engine, not in the project: ask for it
+ * just before writing, so a reopened project can hand it back.
+ */
+async function captureVstStates(): Promise<void> {
+  const lanes = store.project.lanes
+  for (let index = 0; index < lanes.length; index += 1) {
+    for (const entry of lanes[index].vstInserts ?? []) {
+      try {
+        const result = await vstInsertApi.readVstState(index, entry.slot)
+        if (result.state) entry.state = result.state
+      } catch {
+        // No engine open: keep the last saved state instead of erasing it.
+      }
+    }
+  }
+}
+
+/** Best effort: an insert saved with the project goes back into the engine
+ *  when it is running. Without the engine the project still opens; the
+ *  inserts return on the next open with the engine up. */
+async function restoreVstInserts(): Promise<void> {
+  const lanes = store.project.lanes
+  for (let index = 0; index < lanes.length; index += 1) {
+    for (const entry of lanes[index].vstInserts ?? []) {
+      try {
+        await vstInsertApi.insertVst(index, entry.slot, entry.path)
+        if (entry.state) await vstInsertApi.writeVstState(index, entry.slot, entry.state)
+      } catch {
+        // Engine closed: nothing to restore into.
+      }
+    }
+  }
+}
+
 async function doSave(): Promise<void> {
   const wasNew = store.projectId == null
+  await captureVstStates()
   await store.save()
   // The recovery copy has served its purpose once the real project holds it.
   clearAutosave(null)
@@ -869,6 +941,7 @@ async function load(): Promise<void> {
   engine.ensureGraph(store.project)
   engine.applySettings(store.project)
   loadingAudio.value = false
+  await restoreVstInserts()
 }
 
 /**

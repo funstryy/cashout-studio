@@ -17,7 +17,7 @@
 import { defaultRack } from './channelRack'
 import { defaultMasterSettings, withChannelDefaults } from './mixerEngine'
 import type { ChannelSettings, MasterSettings } from './mixerEngine'
-import type { Clip, LoopRegion, TimelineLane, TimelineProject, AutomationClip, AutomationPoint } from './timelineTypes'
+import type { Clip, LoopRegion, TimelineLane, TimelineProject, AutomationClip, AutomationPoint, VstInsertRef } from './timelineTypes'
 
 /** Bumped whenever the shape changes. v2 added the normalized rack, tempo,
  *  loop, markers and automation collections. */
@@ -95,17 +95,35 @@ function normalizeAutomation(raw: unknown, index: number): AutomationClip | null
   }
 }
 
+function normalizeVstInsert(raw: unknown, index: number): VstInsertRef | null {
+  const ref = asRecord(raw)
+  const path = typeof ref.path === 'string' ? ref.path : ''
+  if (!path) return null
+  return {
+    slot: Math.max(0, Math.floor(asNumber(ref.slot, index))),
+    path,
+    name: typeof ref.name === 'string' ? ref.name : path,
+    state: typeof ref.state === 'string' ? ref.state : '',
+  }
+}
+
 function normalizeLane(raw: unknown, index: number): TimelineLane {
   const lane = asRecord(raw)
   const clips = Array.isArray(lane.clips)
     ? lane.clips.map(normalizeClip).filter((clip): clip is Clip => clip !== null)
     : []
+  const vstInserts = Array.isArray(lane.vstInserts)
+    ? lane.vstInserts
+        .map((entry, i) => normalizeVstInsert(entry, i))
+        .filter((ref): ref is VstInsertRef => ref !== null)
+    : undefined
   return {
     ...(lane as Partial<TimelineLane>),
     id: typeof lane.id === 'string' && lane.id ? lane.id : `lane-${index}`,
     name: typeof lane.name === 'string' ? lane.name : `Track ${index + 1}`,
     clips,
     settings: withChannelDefaults(lane.settings as Partial<ChannelSettings> | undefined),
+    vstInserts,
   }
 }
 

@@ -48,6 +48,32 @@ describe('migrateProject', () => {
     expect(project.futureFeature).toEqual({ keep: 'me' })
   })
 
+  it('keeps live VST inserts and their state across save and reopen', () => {
+    const saved = {
+      ...v1Project,
+      lanes: [
+        {
+          ...v1Project.lanes[0],
+          vstInserts: [
+            { slot: 0, path: 'C:/VST3/Thorus.vst3', name: 'Thorus', state: '08000000cdccccccccccec3f' },
+            { slot: 2, path: 'C:/VST3/Gatelab 2.vst3', name: 'Gatelab 2', state: '' },
+          ],
+        },
+      ],
+    }
+    // The same trip a project makes: JSON on disk, then migration on open.
+    const reopened = migrateProject(JSON.parse(JSON.stringify(saved)))
+    expect(reopened.lanes[0].vstInserts).toEqual(saved.lanes[0].vstInserts)
+  })
+
+  it('drops a live insert entry that has no plugin path', () => {
+    const project = migrateProject({
+      ...v1Project,
+      lanes: [{ ...v1Project.lanes[0], vstInserts: [{ slot: 0, path: '', name: 'gone' }] }],
+    })
+    expect(project.lanes[0].vstInserts).toEqual([])
+  })
+
   it('does not mutate its input', () => {
     const before = JSON.stringify(v1Project)
     migrateProject(v1Project)

@@ -19,6 +19,7 @@ import * as pluginsApi from '../../api/plugins'
 import type { InstalledPlugin, PluginParameter } from '../../api/plugins'
 import DawDialog from '../shared/daw/DawDialog.vue'
 import DawButton from '../shared/daw/DawButton.vue'
+import DawToggle from '../shared/daw/DawToggle.vue'
 
 const props = defineProps<{
   trackTitle: string
@@ -33,6 +34,8 @@ const emit = defineEmits<{
     params: Record<string, number>
     stateKey: string
     label: string
+    /** Run it in the native engine's live insert path instead of printing. */
+    live: boolean
   }]
 }>()
 
@@ -49,6 +52,9 @@ const description = ref<pluginsApi.PluginDescription | null>(null)
 const describing = ref(false)
 const values = ref<Record<number, number>>({})
 
+/** Live hosting is only possible with the native engine open; the workspace
+ *  reports the engine's refusal if it is not. */
+const live = ref(false)
 const editorJobId = ref<string | null>(null)
 const editorOpen = ref(false)
 const editorError = ref('')
@@ -174,6 +180,7 @@ function apply() {
     params,
     stateKey: stateKey.value,
     label: selected.value.name,
+    live: live.value,
   })
 }
 
@@ -280,15 +287,17 @@ onBeforeUnmount(() => window.clearTimeout(pollTimer))
               </div>
               <p v-else class="mt-5 text-xs text-text-dim">{{ t('plugins.noParams') }}</p>
 
-              <DawButton
-                variant="primary"
-                class="mt-5"
-                :disabled="!hostAvailable || editorOpen"
-                @click="apply"
-              >
-                {{ t('plugins.apply') }}
-              </DawButton>
-              <p class="mt-2 text-[11px] text-text-dim">{{ t('plugins.printNote') }}</p>
+              <div class="mt-5 flex items-center gap-2">
+                <DawToggle v-model="live" :label="t('plugins.runLive')" />
+                <DawButton
+                  variant="primary"
+                  :disabled="!hostAvailable || editorOpen"
+                  @click="apply"
+                >
+                  {{ t('plugins.apply') }}
+                </DawButton>
+              </div>
+              <p class="mt-2 text-[11px] text-text-dim">{{ live ? t('plugins.liveNote') : t('plugins.printNote') }}</p>
             </template>
             <p v-else class="whitespace-pre-line rounded-lg bg-status-failed/10 p-3 text-xs text-status-failed">
               {{ description?.error || t('plugins.loadFailed') }}

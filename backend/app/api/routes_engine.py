@@ -111,6 +111,27 @@ async def insert(body: dict = Body(...)):
     )
 
 
+@router.post("/insert/state")
+async def insert_state(body: dict = Body(...)):
+    """The plugin's own state, for saving it with the project."""
+    return _call(
+        cmd="insertState",
+        track=int(body.get("track") or 0),
+        slot=int(body.get("slot") or 0),
+    )
+
+
+@router.post("/insert/set-state")
+async def insert_set_state(body: dict = Body(...)):
+    """Reopening a project: put the saved state back into the plugin."""
+    return _call(
+        cmd="insertSetState",
+        track=int(body.get("track") or 0),
+        slot=int(body.get("slot") or 0),
+        state=str(body.get("state") or ""),
+    )
+
+
 @router.post("/capture")
 async def capture(body: dict = Body(default={}), user_id: int = Depends(current_user_id)):
     """Writes down what you already played.

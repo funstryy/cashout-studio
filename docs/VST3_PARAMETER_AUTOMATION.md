@@ -404,8 +404,13 @@ hex blob of two length-prefixed halves (component, controller):
 Verified by `scripts/test_vst3_midi.py` with the mini plugin, which now has a
 real state: Gain 0.9 is saved, moved to 0.1, and restored to 0.9.
 
-Open: the frontend project schema does not store live-insert VST state yet;
-the engine protocol exposes it.
+The project path stores it: a lane's `vstInserts` (slot, path, name, state) is
+part of the project schema, the Plugin Rack's "Run live in the engine" option
+inserts into the engine, the workspace captures each insert's state from the
+engine before saving, and reopening re-inserts the plugin and hands the state
+back (best effort, only while the engine is running). The backend stores a
+project as opaque JSON, so no backend schema change was needed. Covered by
+schema round-trip tests in `projectSchema.test.ts`.
 
 ## Sample-accurate automation (2026-12-09)
 

@@ -429,6 +429,8 @@ export default {
     noClips: 'That track has no clips to process.',
     hostMissing: 'The plugin host is not built yet, so plugins can be browsed but not applied.',
     printNote: 'Applied offline: the clip is rendered through the plugin and replaced. Native plugins cannot run live in the browser engine.',
+    runLive: 'Run live in the engine',
+    liveNote: 'Runs in the native engine signal path (needs the audio engine open) and is saved with the project.',
   },
   separation: {
     importThis: 'Import this into the lab',

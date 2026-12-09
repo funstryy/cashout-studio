@@ -41,6 +41,25 @@ export interface AppliedPlugin {
   appliedAt: string
 }
 
+/**
+ * A VST3 running live in the native engine's insert path, saved with the
+ * project so reopening can put it back.
+ *
+ * Distinct from `AppliedPlugin`: that one was printed onto the clip and the
+ * render is the result. This one stays loaded and processes in real time, so
+ * what has to be saved is its own state blob, not a rendered file.
+ */
+export interface VstInsertRef {
+  /** Mixer insert slot on the lane. */
+  slot: number
+  /** The plugin bundle. */
+  path: string
+  /** As the plugin reports itself, for the UI. */
+  name: string
+  /** IComponent/IEditController state (hex), captured before saving. */
+  state?: string
+}
+
 export interface TimelineLane {
   id: string
   name: string
@@ -50,6 +69,9 @@ export interface TimelineLane {
   color?: string
   /** Optional so projects saved before this existed still load. */
   plugins?: AppliedPlugin[]
+  /** Live native VST3 inserts on this lane, restored when the project and the
+   *  engine are both open again. */
+  vstInserts?: VstInsertRef[]
   /**
    * Live Web Audio inserts, in order. Unlike `plugins` (native VSTs, which
    * can only be printed), these run in the signal path while you listen and
