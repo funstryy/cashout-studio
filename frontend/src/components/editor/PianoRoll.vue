@@ -24,6 +24,8 @@ import { MIDDLE_C, channelNotes } from '../../audio/timelineTypes'
 import type { RackChannel, RackNote } from '../../audio/timelineTypes'
 import { decodeMidi, encodeMidi } from '../../audio/midiFile'
 import DawButton from '../shared/daw/DawButton.vue'
+import DawSelect from '../shared/daw/DawSelect.vue'
+import DawToggle from '../shared/daw/DawToggle.vue'
 
 const props = defineProps<{
   channel: RackChannel
@@ -90,6 +92,30 @@ const CHORDS: Record<string, number[]> = {
   sus4: [0, 5, 7],
   dim: [0, 3, 6],
 }
+
+const snapOptions = computed(() => [
+  { value: '0', label: t('pianoRoll.snapOff') },
+  { value: '0.25', label: '1/4' },
+  { value: '0.5', label: '1/2' },
+  { value: '1', label: '1' },
+  { value: '2', label: '2' },
+  { value: '4', label: '4' },
+])
+
+const chordOptions = computed(() => [
+  { value: 'off', label: t('pianoRoll.chordOff') },
+  { value: 'major', label: 'maj' },
+  { value: 'minor', label: 'min' },
+  { value: 'dom7', label: '7' },
+  { value: 'maj7', label: 'maj7' },
+  { value: 'min7', label: 'min7' },
+  { value: 'sus2', label: 'sus2' },
+  { value: 'sus4', label: 'sus4' },
+  { value: 'dim', label: 'dim' },
+])
+
+const noteNameOptions = computed(() => NOTE_NAMES.map((name, index) => ({ value: String(index), label: name })))
+const scaleOptions = computed(() => Object.keys(SCALES).map((id) => ({ value: id, label: t(`pianoRoll.scale_${id}`) })))
 
 const scaleRoot = computed({
   get: () => props.channel.scale?.root ?? 0,
@@ -166,6 +192,7 @@ function noteStyle(note: RackNote) {
       ? 'repeating-linear-gradient(45deg, #2b3a4a 0 4px, #1a2430 4px 8px)'
       : channelColor.value,
     opacity: note.muted ? '0.8' : String(0.45 + 0.55 * note.velocity),
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), 0 1px 2px rgba(0,0,0,0.55)',
   }
 }
 
@@ -733,7 +760,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section ref="rollEl" class="card overflow-hidden" tabindex="0" @keydown="onKeydown" @wheel="onWheel">
-    <header class="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border px-3 py-1.5">
+    <header class="rack-strip flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-1.5">
       <h3 class="text-sm font-semibold text-text">{{ t('pianoRoll.title') }}</h3>
       <span class="max-w-40 truncate text-xs" :style="{ color: channelColor }">{{ channel.name }}</span>
 
@@ -756,56 +783,31 @@ onBeforeUnmount(() => {
 
       <label class="flex items-center gap-1 text-[11px] text-text-dim">
         {{ t('pianoRoll.snap') }}
-        <select v-model.number="snap" class="rounded border border-border bg-panel-2 px-1 py-0.5 text-[11px] text-text">
-          <option :value="0">{{ t('pianoRoll.snapOff') }}</option>
-          <option :value="0.25">1/4</option>
-          <option :value="0.5">1/2</option>
-          <option :value="1">1</option>
-          <option :value="2">2</option>
-          <option :value="4">4</option>
-        </select>
+        <DawSelect :model-value="String(snap)" :options="snapOptions" @update:model-value="snap = Number($event)" />
       </label>
 
       <label class="flex items-center gap-1 text-[11px] text-text-dim">
         {{ t('pianoRoll.length') }}
-        <input v-model.number="defaultLength" type="number" min="0.25" step="0.25" class="w-12 rounded border border-border bg-panel-2 px-1 py-0.5 text-[11px] text-text" />
+        <input v-model.number="defaultLength" type="number" min="0.25" step="0.25" class="well w-12 px-1 py-0.5 text-[11px] text-text" />
       </label>
 
       <label class="flex items-center gap-1 text-[11px] text-text-dim">
         {{ t('pianoRoll.chord') }}
-        <select v-model="chordType" class="rounded border border-border bg-panel-2 px-1 py-0.5 text-[11px] text-text">
-          <option value="off">{{ t('pianoRoll.chordOff') }}</option>
-          <option value="major">maj</option>
-          <option value="minor">min</option>
-          <option value="dom7">7</option>
-          <option value="maj7">maj7</option>
-          <option value="min7">min7</option>
-          <option value="sus2">sus2</option>
-          <option value="sus4">sus4</option>
-          <option value="dim">dim</option>
-        </select>
+        <DawSelect v-model="chordType" :options="chordOptions" />
       </label>
 
       <label class="flex items-center gap-1 text-[11px] text-text-dim">
         {{ t('pianoRoll.scaleRoot') }}
-        <select
-          :value="scaleRoot"
-          class="rounded border border-border bg-panel-2 px-1 py-0.5 text-[11px] text-text"
-          @change="scaleRoot = Number(($event.target as HTMLSelectElement).value)"
-        >
-          <option v-for="(name, index) in NOTE_NAMES" :key="name" :value="index">{{ name }}</option>
-        </select>
+        <DawSelect
+          :model-value="String(scaleRoot)"
+          :options="noteNameOptions"
+          @update:model-value="scaleRoot = Number($event)"
+        />
       </label>
 
       <label class="flex items-center gap-1 text-[11px] text-text-dim">
-        <select
-          :value="scaleType"
-          class="rounded border border-border bg-panel-2 px-1 py-0.5 text-[11px] text-text"
-          @change="scaleType = ($event.target as HTMLSelectElement).value"
-        >
-          <option v-for="(_, id) in SCALES" :key="id" :value="id">{{ t(`pianoRoll.scale_${id}`) }}</option>
-        </select>
-        <input v-model="snapToScale" type="checkbox" :title="t('pianoRoll.snapToScale')" />
+        <DawSelect v-model="scaleType" :options="scaleOptions" />
+        <DawToggle v-model="snapToScale" :label="t('pianoRoll.snapToScale')" />
       </label>
 
       <label class="flex items-center gap-1 text-[11px] text-text-dim">
@@ -842,16 +844,23 @@ onBeforeUnmount(() => {
     </p>
 
     <div class="flex max-h-[34rem] overflow-auto">
-      <!-- Keyboard -->
-      <div class="sticky left-0 z-10 shrink-0 bg-panel">
+      <!-- Keyboard: white keys run the full depth of the rail, black keys sit
+           on top of them short and dark, so the column reads as a piano rather
+           than as a list of rows. -->
+      <div class="sticky left-0 z-10 w-[52px] shrink-0 bg-panel">
         <div
           v-for="key in keys"
           :key="key"
-          class="flex items-center justify-end border-b border-border/40 pr-1.5 text-[9px]"
-          :class="isBlack(key) ? 'bg-panel-3 text-text-faint' : 'bg-panel-2 text-text-dim'"
-          :style="{ height: `${KEY_HEIGHT}px`, width: '52px' }"
+          class="relative flex items-center justify-end border-b pr-1.5 text-[9px]"
+          :class="isBlack(key)
+            ? 'ml-auto w-8 border-black bg-[#05080c] text-text-faint shadow-[inset_1px_0_0_rgba(255,255,255,0.05)]'
+            : 'w-full border-border/50 bg-[linear-gradient(90deg,#1a2430_0%,#0d131b_75%)] text-text-dim'"
+          :style="{ height: `${KEY_HEIGHT}px` }"
         >
-          <span v-if="key % 12 === 0 || key === MIDDLE_C" :class="key === MIDDLE_C ? 'text-accent1' : ''">
+          <span
+            v-if="key % 12 === 0 || key === MIDDLE_C"
+            :class="key === MIDDLE_C ? 'readout' : 'engraved'"
+          >
             {{ keyName(key) }}
           </span>
         </div>
@@ -861,7 +870,7 @@ onBeforeUnmount(() => {
         <!-- Grid -->
         <div
           ref="gridEl"
-          class="pr-grid relative cursor-crosshair select-none"
+          class="pr-grid relative cursor-crosshair select-none bg-[linear-gradient(180deg,#05080c_0%,#080d13_100%)] shadow-[inset_0_2px_5px_rgba(0,0,0,0.85)]"
           :style="{ width: `${gridWidth}px`, height: `${gridHeight}px` }"
           @pointerdown="onGridDown"
         >
@@ -903,14 +912,16 @@ onBeforeUnmount(() => {
           <div
             v-if="playhead != null"
             class="pointer-events-none absolute top-0 z-20 h-full w-px bg-accent1"
-            :style="{ left: `${playhead * stepWidth}px` }"
-          ></div>
+            :style="{ left: `${playhead * stepWidth}px`, boxShadow: '0 0 6px var(--color-accent1)' }"
+          >
+            <span class="absolute -left-[3px] top-0 h-1.5 w-[7px] bg-accent1"></span>
+          </div>
 
           <!-- Notes -->
           <div
             v-for="note in notes"
             :key="note.id"
-            class="absolute z-10 overflow-hidden rounded-[2px] border border-black/40 shadow-[0_1px_2px_rgba(0,0,0,0.5)]"
+            class="absolute z-10 overflow-hidden rounded-[2px] border border-black/40"
             :class="selected.has(note.id) ? 'ring-1 ring-inset ring-white' : ''"
             :style="noteStyle(note)"
             :title="`${keyName(note.key)} · ${t('pianoRoll.velocity', { n: Math.round(note.velocity * 100) })}`"
@@ -942,7 +953,7 @@ onBeforeUnmount(() => {
 
         <!-- Parameter lane -->
         <div
-          class="pr-lane relative cursor-ns-resize border-t border-border bg-panel-2/50"
+          class="pr-lane relative cursor-ns-resize border-t border-border bg-[linear-gradient(180deg,#05080c_0%,#080d13_100%)] shadow-[inset_0_2px_5px_rgba(0,0,0,0.85)]"
           :style="{ width: `${gridWidth}px`, height: `${LANE_HEIGHT}px` }"
           @pointerdown.prevent="startLane($event, laneMode)"
         >
