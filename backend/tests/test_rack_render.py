@@ -158,6 +158,18 @@ class RackRenderTests(unittest.TestCase):
         self.assertEqual(result["effects"], 1)
         self.assertEqual(result["unsupportedEffects"], ["gain"])
 
+    def test_sidechain_assignments_are_mapped_and_validated(self) -> None:
+        lanes = [
+            {"id": "l0", "sidechains": {}},
+            {"id": "l1", "sidechains": {"0": 0, "1": 3}},
+        ]
+        result = rack_render.render_rack(rack_document("/api/tracks/1/audio"), 120, 1, "Test", lanes)
+        calls = [call for call in self.calls if call["cmd"] == "sidechain"]
+        self.assertEqual(calls, [{"cmd": "sidechain", "track": 1, "slot": 0, "source": 0}])
+        self.assertEqual(result["sidechains"], 1)
+        # A key that is not an earlier track is reported, never sent.
+        self.assertEqual(result["rejectedSidechains"], [{"lane": 1, "slot": 1, "source": 3}])
+
     def test_automation_clips_are_mapped_to_parameter_targets(self) -> None:
         automation = [
             {

@@ -36,6 +36,7 @@ const emit = defineEmits<{
   updateMaster: [settings: MasterSettings]
   openPlugins: [payload: { laneIndex: number; pluginPath?: string }]
   updateInserts: [payload: { index: number; inserts: EffectNode[] }]
+  sidechain: [payload: { slot: number; source: number }]
 }>()
 
 const { t } = useI18n()
@@ -314,6 +315,17 @@ const editing = computed(() => liveInserts.value.find((effect) => effect.id === 
               >
                 {{ index + 1 }}. {{ EFFECTS[effect.kind].label }}
               </button>
+              <select
+                class="w-11 shrink-0 rounded border border-border bg-panel px-0.5 text-[9px] text-text-dim"
+                :value="selectedLane?.sidechains?.[String(index)] ?? -1"
+                :title="t('dawMixer.sidechain')"
+                @change="emit('sidechain', { slot: index, source: Number(($event.target as HTMLSelectElement).value) })"
+              >
+                <option :value="-1">SC</option>
+                <option v-for="(other, otherIndex) in lanes.slice(0, selected ?? 0)" :key="other.id" :value="otherIndex">
+                  {{ otherIndex + 1 }}
+                </option>
+              </select>
               <button type="button" class="px-0.5 text-[8px] text-text-faint hover:text-text" @click="moveInsert(effect.id, -1)">▲</button>
               <button type="button" class="px-0.5 text-[8px] text-text-faint hover:text-text" @click="moveInsert(effect.id, 1)">▼</button>
               <button type="button" class="px-0.5 text-[9px] text-status-failed/70 hover:text-status-failed" @click="removeInsert(effect.id)">✕</button>

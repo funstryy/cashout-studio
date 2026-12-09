@@ -537,3 +537,18 @@ async def input_save(payload: dict = Body(...), user_id: int = Depends(current_u
         "audio_url": f"/api/tracks/{track_id}/audio",
         "seconds": seconds,
     }
+
+
+@router.post("/sidechain")
+async def sidechain(payload: dict = Body(...)):
+    """Assigns a sidechain key track to a native insert slot.
+
+    The source must be an earlier track: the mixer renders in index order, so
+    that is what makes the key available in the same block.
+    """
+    return _call(
+        cmd="sidechain",
+        track=int(payload.get("track") or 0),
+        slot=int(payload.get("slot") or 0),
+        source=int(payload.get("source", -1)),
+    )

@@ -244,6 +244,30 @@ def apply_lane_effects(lanes: list[dict]) -> dict:
     return {"effects": count, "unsupportedEffects": unsupported}
 
 
+def apply_sidechains(lanes: list[dict]) -> dict:
+    """Assigns each lane insert's saved sidechain key in the native mixer.
+
+    The key is a track (lane) index and must be earlier than the destination;
+    anything else is reported rather than sent to an engine that refuses it.
+    """
+    engine = native_engine.engine
+    assigned = 0
+    rejected: list[dict] = []
+    for lane_index, lane in enumerate(lanes or []):
+        for slot, source in (lane.get("sidechains") or {}).items():
+            destination = int(lane_index)
+            origin = int(source)
+            if origin < 0 or origin >= destination:
+                rejected.append({"lane": destination, "slot": int(slot), "source": origin})
+                continue
+            _must(
+                engine.call(cmd="sidechain", track=destination, slot=int(slot), source=origin),
+                "assign a sidechain",
+            )
+            assigned += 1
+    return {"sidechains": assigned, "rejectedSidechains": rejected}
+
+
 def apply_automation(clips: list[dict]) -> dict:
     """Rebuilds the project's automation clips in the native engine.
 
@@ -309,6 +333,7 @@ def render_rack(rack: dict, bpm: float, repeats: int = 1, title: str = "Pattern"
 
     summary = sync_rack(rack, bpm)
     summary.update(apply_lane_effects(lanes or []))
+    summary.update(apply_sidechains(lanes or []))
     summary.update(apply_automation(automation or []))
 
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())

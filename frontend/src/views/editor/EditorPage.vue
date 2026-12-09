@@ -621,6 +621,25 @@ function onMixerLane(payload: { index: number; settings: ChannelSettings }) {
 }
 
 /**
+ * A sidechain key was assigned to an insert slot.
+ *
+ * It is project state, not engine state: the native render rebuilds the
+ * assignment from the project (backend/app/rack_render.py), and a reloaded
+ * project gets it back without the engine having to remember anything.
+ */
+function onMixerSidechain(payload: { slot: number; source: number }) {
+  const index = mixerSelected.value
+  if (index == null) return
+  const lane = store.project.lanes[index]
+  if (!lane) return
+  const map = { ...(lane.sidechains ?? {}) }
+  if (payload.source < 0) delete map[payload.slot]
+  else map[payload.slot] = payload.source
+  lane.sidechains = map
+  store.commitSnapshot()
+}
+
+/**
  * A live insert changed: rebuild the graph around it.
  *
  * Effects are audio nodes, so adding, removing, bypassing or reordering one
@@ -1760,6 +1779,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                 @update-lane="onMixerLane"
                 @update-master="store.updateMasterSettings($event)"
                 @update-inserts="onMixerInserts"
+                @sidechain="onMixerSidechain"
                 @open-plugins="(p) => { pluginLaneIndex = p.laneIndex; pluginPreselect = p.pluginPath ?? null }"
               />
             </PanelFrame>

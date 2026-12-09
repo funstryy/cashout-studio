@@ -56,6 +56,9 @@ export interface TimelineLane {
    * are saved with the project.
    */
   liveInserts?: EffectNode[]
+  /** Sidechain key per insert slot: slot index -> source track (lane) index.
+   *  Only earlier tracks can be a key, which keeps routing acyclic. */
+  sidechains?: Record<string, number>
 }
 
 /**

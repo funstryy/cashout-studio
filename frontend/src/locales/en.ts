@@ -172,6 +172,7 @@ export default {
     liveEmpty: 'None yet. Add one and it runs in the signal path while you listen.',
     addLive: 'Add a live effect',
     bypass: 'Bypass',
+    sidechain: 'Sidechain key track (must be an earlier track)',
   },
   treblo: {
     history: 'Your Treblo songs',
