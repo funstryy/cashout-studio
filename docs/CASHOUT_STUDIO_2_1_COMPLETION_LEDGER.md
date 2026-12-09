@@ -31,7 +31,7 @@ COMPLETE.
 | Treblo / library / multiplayer | COMPLETE (preserved) | - | edition and AI checks | - |
 | Editions | AUTOMATED TESTED | `backend/app/edition.py`, `installer/` | `scripts/test_editions.py` | e52fd1d |
 | Offline operation | NOT VERIFIED | - | needs a network-disabled run | - |
-| Performance benchmarks | NOT STARTED | - | no numbers claimed | - |
+| Performance benchmarks | IMPLEMENTED and MEASURED on the development machine; low-end target not available | `engine/tests/engine_bench.cpp`, `docs/V2_1_BENCHMARKS.md` | 16 tracks 223×, 16 tracks × 4 effects 19.7×, 32-voice synth 87.6× real time | f81ab18 |
 | Installer | IMPLEMENTED (Core, 2.0.0) | `installer/`, `build_installer.py` | Core built; not rebuilt after engine changes | e52fd1d |
 
 ## Test totals at this ledger
