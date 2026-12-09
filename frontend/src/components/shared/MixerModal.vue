@@ -22,6 +22,8 @@ import type { ChannelSettings, MixGraph, MixSettings, PlaybackHandle, StemName }
 import type { Clip, TimelineLane, TimelineProject } from '../../audio/timelineTypes'
 import type { ModelId } from '../../types'
 import ChannelStrip from './ChannelStrip.vue'
+import DawButton from './daw/DawButton.vue'
+import DawNotice from './daw/DawNotice.vue'
 import PlayIcon from './icons/PlayIcon.vue'
 import PauseIcon from './icons/PauseIcon.vue'
 
@@ -268,25 +270,25 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @mousedown.self="doClose">
-      <div class="flex max-h-[90vh] w-full max-w-5xl flex-col gap-4 overflow-y-auto rounded-xl bg-panel p-4">
+      <div class="card flex max-h-[90vh] w-full max-w-5xl flex-col gap-4 overflow-y-auto p-4">
         <div class="flex items-center justify-between">
           <p class="truncate text-sm font-medium text-text">{{ t('mixer.title', { title }) }}</p>
-          <button type="button" class="text-text-dim hover:text-status-failed" :title="t('common.close')" @click="doClose">✕</button>
+          <DawButton variant="danger" :title="t('common.close')" @click="doClose">✕</DawButton>
         </div>
 
         <p v-if="loading" class="text-xs text-text-dim">{{ t('mixer.loadingTracks') }}</p>
-        <p v-else-if="loadError" class="rounded-lg bg-status-failed/10 p-2 text-xs text-status-failed">{{ loadError }}</p>
+        <DawNotice v-else-if="loadError" tone="error">{{ loadError }}</DawNotice>
 
         <template v-else>
           <div class="flex items-center gap-3 rounded-lg border border-border bg-panel-2 p-2">
-            <button
-              type="button"
-              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full accent-gradient text-white"
+            <DawButton
+              variant="primary"
+              class="h-8 w-8 shrink-0 rounded-full px-0"
               @click="playing ? pause() : play()"
             >
               <PlayIcon v-if="!playing" class="w-[13px] h-[13px]" />
               <PauseIcon v-else class="w-[13px] h-[13px]" />
-            </button>
+            </DawButton>
             <input
               type="range"
               min="0"
@@ -322,17 +324,16 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
-            <button type="button" class="text-xs text-text-dim hover:underline" @click="resetAll">{{ t('mixer.resetAll') }}</button>
-            <button
-              type="button"
-              class="accent-gradient rounded-lg px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+            <DawButton variant="ghost" @click="resetAll">{{ t('mixer.resetAll') }}</DawButton>
+            <DawButton
+              variant="primary"
               :disabled="openingEditor"
               @click="openInEditor"
             >
               {{ openingEditor ? t('mixer.opening') : t('mixer.openInEditor') }}
-            </button>
+            </DawButton>
           </div>
-          <p v-if="openEditorError" class="rounded-lg bg-status-failed/10 p-2 text-xs text-status-failed">{{ openEditorError }}</p>
+          <DawNotice v-if="openEditorError" tone="error">{{ openEditorError }}</DawNotice>
         </template>
       </div>
     </div>
