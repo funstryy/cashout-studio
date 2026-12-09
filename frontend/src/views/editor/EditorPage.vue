@@ -1599,22 +1599,18 @@ onBeforeRouteLeave((_to, _from, next) => {
             <template #actions>
               <!-- FL's toolbar: one letter each, and the letter is the shortcut. -->
               <div class="mr-1 flex items-center gap-0.5 rounded bg-panel-2 p-0.5">
-                <button
+                <DawButton
                   v-for="item in TOOLS"
                   :key="item.id"
-                  type="button"
-                  class="rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors"
-                  :class="tool === item.id ? 'bg-accent1 text-[#04121a]' : 'text-text-faint hover:text-text'"
+                  class="px-1.5"
+                  :active="tool === item.id"
                   :title="`${t(item.label)} (${item.key.toUpperCase()})`"
                   @click="tool = item.id"
-                >{{ item.key.toUpperCase() }}</button>
+                >{{ item.key.toUpperCase() }}</DawButton>
               </div>
-              <button
-                type="button"
-                class="rounded bg-panel-2 px-2 py-0.5 text-[10px] text-text-dim hover:text-text"
-                :title="t('editor.splitHint')"
-                @click="splitAtPlayhead"
-              >{{ t('editor.split') }}</button>
+              <DawButton :title="t('editor.splitHint')" @click="splitAtPlayhead">
+                {{ t('editor.split') }}
+              </DawButton>
               <template v-if="loop.enabled">
                 <input
                   type="number" min="0" step="0.5" :value="loop.startSec"
