@@ -17,6 +17,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiFetch, apiJson } from '../../api/http'
+import DawButton from '../shared/daw/DawButton.vue'
+import DawSelect from '../shared/daw/DawSelect.vue'
+import DawToggle from '../shared/daw/DawToggle.vue'
 
 interface EngineDevice {
   id: string
@@ -74,6 +77,18 @@ const loadColour = computed(() => {
 })
 
 const BUFFERS = [64, 128, 256, 512, 1024]
+
+const deviceOptions = computed(() =>
+  devices.value.map((device) => ({
+    value: device.id,
+    label: device.name + (device.default ? ' ★' : ''),
+  })),
+)
+const bufferOptions = BUFFERS.map((size) => ({ value: String(size), label: String(size) }))
+
+function setBuffer(value: string): void {
+  bufferFrames.value = Number(value) || 256
+}
 
 async function refresh() {
   try {
@@ -163,12 +178,7 @@ onBeforeUnmount(() => {
 
     <!-- Not running -->
     <template v-else-if="!status.running">
-      <button
-        type="button"
-        class="accent-gradient rounded px-3 py-1.5 text-xs disabled:opacity-40"
-        :disabled="busy"
-        @click="startEngine"
-      >{{ t('engine.start') }}</button>
+      <DawButton variant="primary" :disabled="busy" @click="startEngine">{{ t('engine.start') }}</DawButton>
     </template>
 
     <template v-else>
@@ -201,53 +211,39 @@ onBeforeUnmount(() => {
 
       <!-- Device -->
       <div class="flex flex-wrap items-center gap-1.5">
-        <select
-          v-model="deviceId"
-          class="min-w-0 flex-1 rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
-        >
-          <option v-for="device in devices" :key="device.id" :value="device.id">
-            {{ device.name }}{{ device.default ? ' ★' : '' }}
-          </option>
-        </select>
-        <select
-          v-model.number="bufferFrames"
-          class="rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
-        >
-          <option v-for="size in BUFFERS" :key="size" :value="size">{{ size }}</option>
-        </select>
+        <DawSelect
+          class="min-w-0 flex-1"
+          :model-value="deviceId"
+          :options="deviceOptions"
+          @update:model-value="deviceId = $event"
+        />
+        <DawSelect
+          :model-value="String(bufferFrames)"
+          :options="bufferOptions"
+          @update:model-value="setBuffer"
+        />
       </div>
 
-      <label class="flex items-start gap-2 text-[11px] text-text-dim">
-        <input v-model="exclusive" type="checkbox" class="mt-0.5" />
-        <span>{{ t('engine.exclusiveHint') }}</span>
-      </label>
+      <DawToggle
+        :model-value="exclusive"
+        :label="t('engine.exclusiveHint')"
+        @update:model-value="exclusive = $event"
+      />
 
       <div class="flex flex-wrap gap-1.5">
-        <button
-          type="button"
-          class="accent-gradient rounded px-3 py-1.5 text-xs disabled:opacity-40"
-          :disabled="busy || !deviceId"
-          @click="openDevice"
-        >{{ status.open ? t('engine.reopen') : t('engine.open') }}</button>
-        <button
-          v-if="status.open"
-          type="button"
-          class="rounded border border-border px-3 py-1.5 text-xs text-text-dim hover:text-text"
-          :disabled="busy"
-          @click="closeDevice"
-        >{{ t('engine.closeDevice') }}</button>
+        <DawButton variant="primary" :disabled="busy || !deviceId" @click="openDevice">
+          {{ status.open ? t('engine.reopen') : t('engine.open') }}
+        </DawButton>
+        <DawButton v-if="status.open" :disabled="busy" @click="closeDevice">
+          {{ t('engine.closeDevice') }}
+        </DawButton>
       </div>
 
       <!-- The feature the ring buffer pays for -->
       <div v-if="status.open" class="rounded border border-accent2/40 bg-accent2/5 p-2">
         <p class="text-[11px] font-medium text-text">{{ t('engine.retroTitle') }}</p>
         <p class="mt-0.5 text-[10px] leading-snug text-text-dim">{{ t('engine.retroBlurb') }}</p>
-        <button
-          type="button"
-          class="mt-1.5 rounded border border-accent2/60 bg-accent2/10 px-3 py-1.5 text-xs text-text disabled:opacity-40"
-          :disabled="busy"
-          @click="keepLast"
-        >{{ t('engine.keepLast') }}</button>
+        <DawButton class="mt-1.5" :disabled="busy" @click="keepLast">{{ t('engine.keepLast') }}</DawButton>
         <p v-if="captured" class="mt-1 text-[11px] text-accent1">{{ captured }}</p>
       </div>
     </template>
