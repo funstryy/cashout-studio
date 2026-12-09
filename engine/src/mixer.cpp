@@ -35,6 +35,7 @@ Mixer::Mixer() {
 void Mixer::prepare(double sampleRate, std::uint32_t maxFrames) {
     sampleRate_ = sampleRate > 0 ? sampleRate : 48000.0;
     maxFrames_ = (std::max)(maxFrames, 64u);
+    prepared_ = true;
 
     // A 5ms one-pole on gain and pan. Long enough to kill the click of a
     // fader jump, short enough that it still feels instant under the hand.

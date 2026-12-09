@@ -484,6 +484,41 @@ std::string Engine::handle(const std::string& line) {
         return reply(mixer_.post(c));
     }
 
+    if (cmd == "renderRack") {
+        // Offline bounce of the pattern through the same mixer and sequencer
+        // the device runs. Refused while the device is open: rendering would
+        // interleave with the audio callback.
+        const std::string path = text("path");
+        if (path.empty()) return reply(false, "renderRack needs path");
+        if (device_.status().open) return reply(false, "close the audio device before rendering");
+
+        const double seconds = (std::max)(0.1, number("seconds", 2.0));
+        const std::uint32_t rate = 48000;
+        const std::uint32_t block = 512;
+        if (!mixer_.prepared()) mixer_.prepare(rate, block);
+
+        Command tempo;
+        tempo.type = CommandType::SetTempo;
+        tempo.value = number("bpm", 120.0);
+        mixer_.post(tempo);
+
+        const int blocks = static_cast<int>(std::ceil(seconds * rate / block));
+        std::vector<float> interleaved(static_cast<std::size_t>(block) * 2);
+        std::vector<float> all;
+        all.reserve(static_cast<std::size_t>(blocks) * block * 2);
+        for (int b = 0; b < blocks; ++b) {
+            mixer_.render(interleaved.data(), block, 2);
+            all.insert(all.end(), interleaved.begin(), interleaved.end());
+        }
+
+        std::string error;
+        if (!writeWavFile(path, all.data(), all.size() / 2, 2, rate, error)) return reply(false, error);
+
+        json::Writer w;
+        w.openObject().field("ok", true).field("path", path).field("seconds", seconds).closeObject();
+        return w.str();
+    }
+
     if (cmd == "meters") {
         json::Writer w;
         w.openObject().field("ok", true).openArray("tracks");
@@ -715,7 +750,10 @@ int serve(int port) {
     std::printf("cashout-engine listening on 127.0.0.1:%d\n", port);
     std::fflush(stdout);
 
-    Engine engine;
+    // The engine owns the mixer, its clip table and the sequencer's voice
+    // pool: comfortably more than the default stack allows, so it lives on
+    // the heap. It used to fit on the stack before the sequencer existed.
+    auto engine = std::make_unique<Engine>();
 
     for (;;) {
         SOCKET client = accept(listener, nullptr, nullptr);
@@ -740,7 +778,7 @@ int serve(int port) {
                 pending.erase(0, newline + 1);
                 if (line.empty()) continue;
 
-                std::string response = engine.handle(line);
+                std::string response = engine->handle(line);
                 response += '\n';
                 int sent = 0;
                 while (sent < static_cast<int>(response.size())) {

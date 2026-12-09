@@ -140,6 +140,7 @@ public:
     void render(float* out, std::uint32_t frames, int channels);
 
     void prepare(double sampleRate, std::uint32_t maxFrames);
+    bool prepared() const { return prepared_; }
 
     MixerSnapshot snapshot() const;
     void trackPeaks(int track, float& left, float& right) const;
@@ -167,6 +168,7 @@ private:
 
     double sampleRate_{48000.0};
     std::uint32_t maxFrames_{1024};
+    bool prepared_{false};
     float gainSmoothing_{0.0f};
 
     std::atomic<bool> playing_{false};
