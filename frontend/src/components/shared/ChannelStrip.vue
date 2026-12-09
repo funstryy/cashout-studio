@@ -123,14 +123,14 @@ const effectsExpanded = ref(false)
       <input v-model.number="pan" type="range" min="-1" max="1" step="0.01" class="w-full accent-current" />
     </label>
 
-    <button
-      type="button"
-      class="divider-engraved flex w-full items-center justify-between pt-1.5 text-[10px] text-text-dim hover:text-text"
+    <DawButton
+      variant="ghost"
+      class="divider-engraved w-full justify-between rounded-none pt-1.5"
       @click="effectsExpanded = !effectsExpanded"
     >
       <span class="engraved uppercase">{{ t('channelStrip.effects') }}</span>
       <span aria-hidden="true">{{ effectsExpanded ? '▾' : '▸' }}</span>
-    </button>
+    </DawButton>
 
     <Transition name="slide">
       <div v-if="effectsExpanded" class="space-y-2">
