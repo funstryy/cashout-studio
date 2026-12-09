@@ -183,18 +183,18 @@ onMounted(load)
         <div
           v-for="p in projects"
           :key="p.id"
-          class="flex items-center justify-between rounded-xl border border-border bg-panel p-3"
+          class="card flex items-center justify-between p-3"
         >
           <router-link :to="`/editor/${p.id}`" class="min-w-0">
             <p class="truncate text-sm font-medium text-text">{{ p.name }}</p>
             <p class="text-xs text-text-dim">{{ t('projectsPage.modified', { date: formatDate(p.updated_at) }) }}</p>
           </router-link>
-          <button
-            type="button"
-            class="shrink-0 text-text-dim hover:text-status-failed"
+          <DawButton
+            variant="danger"
+            class="shrink-0"
             :title="t('common.delete')"
             @click="remove(p.id)"
-          >✕</button>
+          >✕</DawButton>
         </div>
       </div>
     </div>
