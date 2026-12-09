@@ -291,7 +291,7 @@ onBeforeUnmount(() => preview?.pause())
                       />
                       <path v-else d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor" />
                     </svg>
-                  </button>
+                  </DawButton>
                 </td>
                 <td class="w-20 py-1 pr-2">
                   <span class="engraved text-[9px] uppercase text-text-faint">
