@@ -6,6 +6,7 @@ import type { ChannelSettings } from '../../audio/mixerEngine'
 import { lanePlugins } from '../../audio/timelineTypes'
 import type { AppliedPlugin, Clip, TimelineLane } from '../../audio/timelineTypes'
 import ChannelStrip from '../shared/ChannelStrip.vue'
+import DawButton from '../shared/daw/DawButton.vue'
 import TimelineClip from './TimelineClip.vue'
 
 const props = defineProps<{
@@ -142,45 +143,41 @@ function cycleColor(): void {
          menuOpen above for why this is not a stylistic choice. -->
     <div class="relative flex h-[72px] w-56 shrink-0 flex-col justify-center gap-1 border-r border-black px-1.5">
       <div class="flex items-center gap-1">
-        <button
-          type="button"
-          class="h-3.5 w-2 shrink-0 rounded-sm border border-black/50"
+        <DawButton
+          class="h-3.5 w-2.5 shrink-0 px-0"
           :style="{ background: laneColor }"
           :title="t('timeline.trackColor')"
           @click="cycleColor"
-        ></button>
+        ></DawButton>
         <input
           :value="lane.name"
           :placeholder="t('timeline.trackNamePlaceholder')"
           class="min-w-0 flex-1 rounded-[1px] bg-transparent px-1 py-0.5 text-[11px] font-medium text-text outline-none focus:bg-black/50"
           @input="emit('rename', ($event.target as HTMLInputElement).value)"
         />
-        <button
-          type="button"
-          class="key px-1 py-0 text-[11px] leading-none"
-          :class="menuOpen ? 'key-on' : ''"
+        <DawButton
+          class="px-1 py-0 text-[11px] leading-none"
+          :active="menuOpen"
           :title="t('timeline.moreTitle')"
           @click="menuOpen = !menuOpen"
-        >&#8943;</button>
+        >&#8943;</DawButton>
       </div>
 
       <div class="flex items-center gap-1">
-        <button
-          type="button"
-          class="key h-[15px] w-[17px] text-[9px] font-semibold leading-none"
-          :class="muted ? 'key-on' : ''"
-          style="--key-accent: var(--color-status-failed)"
+        <DawButton
+          class="h-[15px] w-[17px] px-0 text-[9px] font-semibold leading-none"
+          :active="muted"
+          accent="var(--color-status-failed)"
           :title="t('channelStrip.muteTitle')"
           @click="muted = !muted"
-        >M</button>
-        <button
-          type="button"
-          class="key h-[15px] w-[17px] text-[9px] font-semibold leading-none"
-          :class="solo ? 'key-on' : ''"
-          style="--key-accent: var(--color-status-queued)"
+        >M</DawButton>
+        <DawButton
+          class="h-[15px] w-[17px] px-0 text-[9px] font-semibold leading-none"
+          :active="solo"
+          accent="var(--color-status-queued)"
           :title="t('channelStrip.soloTitle')"
           @click="solo = !solo"
-        >S</button>
+        >S</DawButton>
         <input
           v-model.number="volume"
           type="range" min="0" max="1.5" step="0.01"
@@ -221,51 +218,45 @@ function cycleColor(): void {
       >
         <ChannelStrip
           :model-value="lane.settings"
-          label=""
+          :label="lane.name"
           show-pan-mute-solo
           :level="level?.peak || 0"
           :clipping="level?.clipping || false"
           @update:model-value="(v) => emit('update:settings', v)"
           @reset="emit('update:settings', defaultChannelSettings())"
         />
-        <button type="button" class="key w-full py-1 text-[11px]" @click="menuOpen = false; emit('openPlugins')">
+        <DawButton class="w-full py-1 text-[11px]" @click="menuOpen = false; emit('openPlugins')">
           {{ t('plugins.insert') }}
-        </button>
-        <button v-if="aiVoices" type="button" class="key w-full py-1 text-[11px]" @click="menuOpen = false; emit('revoice')">
+        </DawButton>
+        <DawButton v-if="aiVoices" class="w-full py-1 text-[11px]" @click="menuOpen = false; emit('revoice')">
           {{ t('revoice.action') }}
-        </button>
+        </DawButton>
         <div class="flex gap-1">
-          <button type="button" class="key flex-1 py-1 text-[11px]" @click="emit('moveLane', -1)">
+          <DawButton class="flex-1 py-1 text-[11px]" @click="emit('moveLane', -1)">
             ↑ {{ t('timeline.moveUp') }}
-          </button>
-          <button type="button" class="key flex-1 py-1 text-[11px]" @click="emit('moveLane', 1)">
+          </DawButton>
+          <DawButton class="flex-1 py-1 text-[11px]" @click="emit('moveLane', 1)">
             ↓ {{ t('timeline.moveDown') }}
-          </button>
+          </DawButton>
         </div>
 
         <!-- What this track has been printed through. Clicking one reopens it
              with the settings that print used. -->
         <div v-if="applied.length" class="max-h-20 space-y-0.5 overflow-y-auto">
-          <button
+          <DawButton
             v-for="(plugin, index) in applied"
             :key="`${plugin.stateKey}-${index}`"
-            type="button"
-            class="flex w-full items-center gap-1 rounded-[1px] border border-accent1/30 bg-accent1/10 px-1.5 py-0.5 text-left text-[10px] text-text-dim transition-colors hover:border-accent1/60 hover:text-text"
+            class="w-full justify-start gap-1 px-1.5 py-0.5 text-left text-[10px]"
             :title="appliedTitle(plugin)"
             @click="menuOpen = false; emit('openPlugins', plugin.path)"
           >
             <span class="shrink-0 tabular-nums opacity-60">{{ index + 1 }}</span>
             <span class="truncate">{{ plugin.name }}</span>
-          </button>
+          </DawButton>
         </div>
-        <button
-          type="button"
-          class="key w-full py-1 text-[11px] text-status-failed"
-          style="--key-accent: var(--color-status-failed)"
-          @click="emit('removeLane')"
-        >
+        <DawButton variant="danger" class="w-full py-1 text-[11px]" @click="emit('removeLane')">
           {{ t('timeline.removeTrack') }}
-        </button>
+        </DawButton>
       </div>
     </div>
 
