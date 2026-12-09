@@ -10,10 +10,13 @@
  * Leaving the panel closes the device and stops monitoring, so a forgotten
  * open microphone does not outlive the screen it was opened from.
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as engineInput from '../../api/engineInput'
 import type { InputDevice, SavedTake } from '../../api/engineInput'
+import DawButton from '../shared/daw/DawButton.vue'
+import DawSelect from '../shared/daw/DawSelect.vue'
+import DawToggle from '../shared/daw/DawToggle.vue'
 
 const emit = defineEmits<{ saved: [take: SavedTake] }>()
 const { t } = useI18n()
@@ -60,14 +63,18 @@ async function toggleOpen(): Promise<void> {
   }
 }
 
-async function toggleMonitor(): Promise<void> {
+async function toggleMonitor(value?: boolean): Promise<void> {
   if (!open.value) return
-  monitor.value = !monitor.value
+  monitor.value = value ?? !monitor.value
   await engineInput.inputMonitor(monitor.value).catch((e) => {
     monitor.value = !monitor.value
     error.value = e instanceof Error ? e.message : String(e)
   })
 }
+
+const deviceOptions = computed(() =>
+  devices.value.map((device) => ({ value: device.id, label: device.name })),
+)
 
 async function toggleRecord(): Promise<void> {
   if (busy.value) return
@@ -108,39 +115,40 @@ onBeforeUnmount(() => {
         class="led h-[5px] w-[5px] shrink-0"
         :class="open ? 'bg-status-done text-status-done' : 'bg-panel-3 text-transparent'"
       ></span>
-      <select v-model="selected" class="min-w-0 flex-1 rounded border border-border bg-panel-2 px-1 py-0.5 text-[10px] text-text">
-        <option v-for="device in devices" :key="device.id" :value="device.id">{{ device.name }}</option>
-      </select>
-      <button type="button" class="key h-5 px-1 text-[10px]" :title="t('input.open')" @click="toggleOpen">
+      <DawSelect
+        class="min-w-0 flex-1"
+        :model-value="selected"
+        :options="deviceOptions"
+        @update:model-value="selected = $event"
+      />
+      <DawButton :title="t('input.open')" @click="toggleOpen">
         {{ open ? '⏹' : '⏻' }}
-      </button>
+      </DawButton>
     </div>
 
     <p v-if="deviceName" class="truncate text-[9px] text-text-faint">{{ deviceName }}</p>
 
     <div class="flex items-center gap-1">
-      <button
-        type="button"
-        class="key h-5 flex-1 text-[10px]"
-        :class="monitor ? 'key-on' : ''"
+      <DawToggle
+        class="flex-1"
+        :model-value="monitor"
+        label="MON"
         :disabled="!open"
-        @click="toggleMonitor"
-      >MON</button>
-      <button
-        type="button"
-        class="key h-5 flex-1 text-[10px]"
-        :class="armed ? 'key-on' : ''"
-        style="--key-accent: var(--color-status-queued)"
+        @update:model-value="toggleMonitor"
+      />
+      <DawButton
+        class="flex-1"
+        :active="armed"
+        accent="var(--color-status-queued)"
         @click="armed = !armed"
-      >ARM</button>
-      <button
-        type="button"
-        class="key h-5 flex-1 text-[10px]"
-        :class="recording ? 'key-on' : ''"
-        style="--key-accent: var(--color-status-failed)"
+      >ARM</DawButton>
+      <DawButton
+        class="flex-1"
+        :active="recording"
+        accent="var(--color-status-failed)"
         :disabled="busy || (!armed && !recording)"
         @click="toggleRecord"
-      >{{ recording ? t('input.stop') : t('input.record') }}</button>
+      >{{ recording ? t('input.stop') : t('input.record') }}</DawButton>
     </div>
 
     <p v-if="recording" class="flex items-center gap-1 text-[10px] text-status-failed">
