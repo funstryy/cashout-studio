@@ -128,9 +128,25 @@ despite a correct plugin-owned vtable and a successful state handshake).
 
 The frontend was actually run (Vite dev server + backend) and driven in the
 in-app browser: Home -> DAW -> solo project -> Channel Rack (F6) -> add a
-library channel -> Piano Roll. The workspace shell, channel rack rows, pattern
-bank and piano roll (header controls, keyboard column, grid, velocity lane)
-render on the design system. The only console errors are 503s from the native
-engine endpoints, expected when the engine process is not running. Screenshots
-were captured for the workspace and the piano roll. Deep interaction QA on a
-populated, saved project is still open.
+library channel (`kick`, steps 1 & 5) -> Piano Roll (F7) -> Mixer (F9) ->
+Project Settings (`QA Project`, `128 BPM`) -> Save (`Ctrl+S` -> `/editor/5`) ->
+Reload (`/editor/5` persisted project name, BPM, channel, and steps). Zero JS
+console errors; only expected 503s from `/api/engine/*` when the native engine
+is not running. Minor layout notes at 1174x922: Channel Rack name/trailing
+buttons slightly squeeze/overlap step 1, and File menu top item clips slightly.
+
+## Out-of-process VST3 sandbox & commercial plugin update (2026-12-09)
+
+- **Out-of-process VST3 hosting** (`ab6d583`, `engine/src/vst_sandbox.cpp`,
+  `scripts/test_vst3_sandbox.py`): `VstInsert::load` spawns
+  `cashout_engine.exe --vst-worker` using named shared memory and events.
+  Verified crash survival (`0xc0000005` in worker -> parent survives, outputs
+  silence, reloads fresh worker) and `trueBalance.vst3` load exception
+  isolation. `test_vst3_automation.py` passes out-of-process on
+  `cashout_mini_test.vst3` (82.4%) and `Gatelab 2.vst3` (44.8%);
+  `test_vst3_midi.py` passes 10/10 out-of-process.
+- **pureLimit / Thorus** (`b4e6d6f`): both receive `IParameterChanges`
+  (`changeBlocks > 0`) and return `lastProcessResult == 0` (`kResultOk`) with
+  valid `ProcessContext` tempo/timeSig, but `pureLimit` outputs silence
+  (`0.00000` RMS) and `Thorus` passes dry audio (`0.23246` RMS) untouched even
+  on `Bypass`/`Trim` — plugin-side DSP mute/bypass (e.g. unlicensed/iLok state).
