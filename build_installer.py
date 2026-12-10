@@ -22,8 +22,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -164,12 +166,32 @@ def directory_size(path: Path) -> int:
     return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
 
 
-def stage_edition(edition: str) -> Path:
+def sign_binary(path: Path, sign_command: str) -> None:
+    """Sign a PE binary using a configured Authenticode command template."""
+    if not sign_command or not path.is_file():
+        return
+    cmd = shlex.split(sign_command.replace("{file}", str(path)), posix=False)
+    print(f"  signing {path.name}...")
+    subprocess.run(cmd, check=True)
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def stage_edition(edition: str, sign_command: str = "") -> Path:
     payload = BUILD_DIR / edition
     if payload.exists():
         shutil.rmtree(payload)
     payload.mkdir(parents=True)
     stage_app(payload / "app")
+    if sign_command:
+        sign_binary(payload / "app" / "CashoutStudio.exe", sign_command)
+        sign_binary(payload / "app" / "cashout_engine.exe", sign_command)
     # The running app reads this to know which features it was installed with.
     write_manifest(payload / "app", edition)
     stage_engines(payload, edition)
@@ -208,6 +230,11 @@ def main() -> None:
         action="store_true",
         help="stage the payloads and write the size report without compiling",
     )
+    parser.add_argument(
+        "--sign-command",
+        default=os.environ.get("CASHOUT_SIGN_COMMAND", ""),
+        help="Optional Authenticode command template using {file} (or set CASHOUT_SIGN_COMMAND)",
+    )
     args = parser.parse_args()
 
     if not args.skip_app:
@@ -215,9 +242,10 @@ def main() -> None:
 
     chosen = list(EDITIONS) if args.edition == "all" else [args.edition]
     report: dict[str, dict] = {}
+    checksums: list[str] = []
     for edition in chosen:
         print(f"\n########## {edition.upper()} ##########")
-        payload = stage_edition(edition)
+        payload = stage_edition(edition, sign_command=args.sign_command)
         entry = {
             "edition": edition,
             "payload_bytes": directory_size(payload),
@@ -225,13 +253,20 @@ def main() -> None:
         }
         if not args.manifest_only:
             installer = compile_installer(payload, edition)
+            if args.sign_command:
+                sign_binary(installer, args.sign_command)
+            digest = sha256_file(installer)
+            checksums.append(f"{digest}  {installer.name}")
             entry["installer_bytes"] = installer.stat().st_size
             entry["installer"] = str(installer)
+            entry["sha256"] = digest
         report[edition] = entry
         print(f"[{edition}] payload {entry['payload_bytes'] / 1e6:.1f} MB"
               + (f", installer {entry['installer_bytes'] / 1e6:.1f} MB" if "installer_bytes" in entry else ""))
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    if checksums:
+        (OUTPUT_DIR / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8")
     report_path = OUTPUT_DIR / "edition_sizes.json"
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"\nSize report: {report_path}")

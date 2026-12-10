@@ -1,0 +1,54 @@
+name: Build & Sign Windows Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: "Edition to build (core, producer, complete)"
+        required: true
+        default: "core"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    permissions:
+      id-token: write
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Windows app bundle
+        run: python build_dist.py --skip-frontend
+
+      # Optional: when Azure Trusted Signing secrets are configured in the repo,
+      # set CASHOUT_SIGN_COMMAND so build_installer.py signs both the app .exe and installer.
+      - name: Build installer + SHA256SUMS
+        run: python build_installer.py --edition ${{ github.event.inputs.edition }} --skip-app
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cashout-studio-${{ github.event.inputs.edition }}-installer
+          path: |
+            build/installer/*.exe
+            build/installer/SHA256SUMS.txt
