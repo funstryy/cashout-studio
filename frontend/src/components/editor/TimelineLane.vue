@@ -266,9 +266,12 @@ function cycleColor(): void {
     </div>
 
     <div
-      class="relative min-h-20 flex-1 overflow-hidden transition-colors"
+      class="relative min-h-20 flex-1 overflow-hidden bg-[#14171d] transition-colors"
       :class="isDragOver ? 'bg-accent1/10 ring-2 ring-inset ring-accent1' : ''"
-      :style="{ minWidth: widthPx + 'px' }"
+      :style="{
+        minWidth: widthPx + 'px',
+        backgroundImage: `repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 1px, transparent 1px ${pxPerSecond}px), repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0 ${pxPerSecond * 4}px, transparent ${pxPerSecond * 4}px ${pxPerSecond * 8}px)`,
+      }"
       @dragover.prevent="isDragOver = true"
       @dragleave="isDragOver = false"
       @drop.prevent="onDrop"

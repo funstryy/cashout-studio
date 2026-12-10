@@ -1644,21 +1644,19 @@ onBeforeRouteLeave((_to, _from, next) => {
       <DawNotice v-if="store.error" tone="error" dismissible @dismiss="store.error = null">{{ store.error }}</DawNotice>
     </header>
 
-    <div class="flex min-h-0 flex-1">
+    <div class="flex min-h-0 flex-1 gap-1 bg-bg p-1">
 
-      <!-- Browser. A fixed rail, so picking a sample does not scroll the
-           song away underneath you. -->
+      <!-- Browser. Ableton-style modular left pane. -->
       <aside
         v-if="browserOpen"
-        class="hidden w-56 shrink-0 flex-col border-r border-border bg-panel md:flex"
+        class="hidden w-56 shrink-0 flex-col overflow-hidden rounded-md border border-border bg-panel md:flex"
       >
         <FileBrowser @pick="onBrowserPick" />
       </aside>
 
-      <main class="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg">
-        <!-- The arrangement is the only thing here that grows. That is
-             the whole point of the layout. -->
-        <div class="min-h-0 flex-1 overflow-hidden">
+      <main class="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
+        <!-- Arrangement pane -->
+        <div class="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-panel">
           <template v-if="!store.loading && !loadingAudio">
           <!-- Loop range and zoom live with the playlist they act on, not on the
                transport: they are per-view settings, not per-song ones. -->
@@ -1702,14 +1700,11 @@ onBeforeRouteLeave((_to, _from, next) => {
               <DawButton @click="onAddLaneClick">{{ t('editor.addTrack') }}</DawButton>
             </template>
 
-          <div class="inset overflow-x-auto" @wheel="onTimelineWheel">
+          <div class="overflow-x-auto bg-bg/60" @wheel="onTimelineWheel">
             <div>
-              <!-- The scale. A ruler with only labelled marks on it is a list of
-                   times; a ruler you can actually measure against has minor
-                   graduations between them, and those are one repeating
-                   gradient rather than a per-second element. -->
-              <div class="rack-strip flex">
-                <div class="w-56 shrink-0 border-r border-black"></div>
+              <!-- Ableton-style arrangement time ruler -->
+              <div class="flex border-b border-border bg-panel-2">
+                <div class="w-56 shrink-0 border-r border-border"></div>
                 <div
                   class="relative h-6 flex-1 cursor-pointer"
                   :style="{
@@ -1810,13 +1805,13 @@ onBeforeRouteLeave((_to, _from, next) => {
              dock's tabs and there is no second row of them down here. -->
         <section
           v-if="dockTab && !store.loading && !loadingAudio"
-          class="flex shrink-0 flex-col border-t border-black"
+          class="flex shrink-0 flex-col overflow-hidden rounded-md border border-border bg-panel"
           :style="{ height: dockHeight + 'px' }"
         >
           <!-- Draggable. A dock you cannot resize is the thing people
                complain about in every DAW that has one. -->
           <div
-            class="h-1 shrink-0 cursor-row-resize bg-black transition-colors hover:bg-accent1/60"
+            class="h-1 shrink-0 cursor-row-resize bg-border/60 transition-colors hover:bg-accent1/70"
             @pointerdown="startDockResize"
           ></div>
           <div v-show="dockTab === 'mixer'" class="flex min-h-0 flex-1 flex-col">
@@ -1888,13 +1883,16 @@ onBeforeRouteLeave((_to, _from, next) => {
            you scroll past to reach it. -->
       <aside
         v-if="toolsOpen"
-        class="hidden w-[340px] shrink-0 flex-col border-l border-black xl:flex"
+        class="hidden w-[340px] shrink-0 flex-col overflow-hidden rounded-md border border-border bg-panel xl:flex"
       >
-        <div class="rack-strip flex shrink-0 items-center justify-between px-2 py-1">
-          <span class="engraved text-[9px] font-semibold uppercase text-text-faint">
-            {{ t('editor.toolsRail') }}
-          </span>
-          <DawButton variant="ghost" class="px-1 text-[11px]" :title="t('common.close')" @click="toolsOpen = false">&#10005;</DawButton>
+        <div class="flex h-7 shrink-0 items-center justify-between border-b border-border bg-panel-2 px-2.5">
+          <div class="flex items-center gap-1.5">
+            <span class="h-3 w-0.5 rounded-full bg-accent2"></span>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-text-dim">
+              {{ t('editor.toolsRail') }}
+            </span>
+          </div>
+          <DawButton variant="ghost" size="xs" class="px-1 text-[11px]" :title="t('common.close')" @click="toolsOpen = false">&#10005;</DawButton>
         </div>
         <div class="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-1.5">
         <PanelFrame :title="t('coproducer.title')" accent="#a78bfa" start-collapsed>

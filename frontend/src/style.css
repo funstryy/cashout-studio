@@ -26,17 +26,17 @@
  * it would just read as "the app".
  */
 @theme {
-  /* Surfaces: precision matte obsidian (Ableton / Bitwig / FL Studio dark). */
-  --color-bg: #090b0f;
-  --color-panel: #101319;
-  --color-panel-2: #161a23;
-  --color-panel-3: #1d2330;
-  --color-border: #222938;
-  --color-border-strong: #313b4f;
+  /* Ableton Live 12 inspired neutral charcoal studio surfaces + Cashout accents */
+  --color-bg: #111317;
+  --color-panel: #1b1e24;
+  --color-panel-2: #232730;
+  --color-panel-3: #2c313d;
+  --color-border: #2f3543;
+  --color-border-strong: #3f4759;
 
   --color-text: #eef2f7;
-  --color-text-dim: #8b99ad;
-  --color-text-faint: #58657a;
+  --color-text-dim: #a5b0c2;
+  --color-text-faint: #6c778b;
 
   --color-accent1: #24e1c0;
   --color-accent2: #38bdf8;
