@@ -237,24 +237,31 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="absolute top-2 h-16 select-none overflow-hidden rounded-md border shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_2px_6px_rgba(0,0,0,0.5)]"
-    :class="selected ? 'border-accent1 bg-panel' : 'border-border bg-panel-2'"
+    class="group/clip absolute top-1.5 h-[62px] select-none overflow-hidden rounded border transition-colors"
+    :class="selected
+      ? 'border-accent1 bg-panel-3/95 shadow-[0_0_0_1px_rgba(36,225,192,0.35),0_4px_12px_rgba(0,0,0,0.45)]'
+      : 'border-border-strong/80 bg-panel-2/90 hover:border-text-faint/50 shadow-[0_2px_6px_rgba(0,0,0,0.35)]'"
     :style="{
       left: left + 'px',
       width: width + 'px',
       borderLeftColor: accent,
       borderLeftWidth: '3px',
-      opacity: clip.muted ? '0.55' : undefined,
+      opacity: clip.muted ? '0.48' : undefined,
     }"
     @contextmenu="openMenu"
   >
-    <div class="flex h-full cursor-grab flex-col" @pointerdown="onPointerDown('move', $event)">
-      <div class="flex items-center justify-between gap-1 px-1 text-[10px] text-text-dim">
-        <span class="engraved truncate uppercase tracking-wider">{{ clip.sourceLabel }}</span>
+    <div class="flex h-full cursor-grab flex-col active:cursor-grabbing" @pointerdown="onPointerDown('move', $event)">
+      <!-- Ableton/Bitwig-style colored clip header strip -->
+      <div
+        class="flex h-[18px] shrink-0 items-center justify-between gap-1 border-b border-border/50 px-1.5 text-[10px]"
+        :style="{ background: `color-mix(in srgb, ${accent} 14%, transparent)` }"
+      >
+        <span class="truncate font-medium tracking-tight text-text">{{ clip.sourceLabel }}</span>
         <span class="flex shrink-0 items-center gap-0.5">
           <span v-if="(clip.gain ?? 1) !== 1" class="tabular-nums text-[9px] text-accent2">{{ gainDb }} dB</span>
           <DawButton
-            class="h-3 px-0.5"
+            size="xs"
+            class="h-3.5 px-1 text-[8px]"
             :active="clip.muted"
             accent="var(--color-status-failed)"
             :title="clip.muted ? 'Unmute' : 'Mute'"
@@ -262,67 +269,70 @@ onBeforeUnmount(() => {
             @click.stop="emit('toggleMute')"
           >M</DawButton>
           <DawButton
+            size="xs"
             variant="danger"
-            class="h-3 px-0.5"
+            class="h-3.5 px-1 text-[8px] opacity-0 transition-opacity group-hover/clip:opacity-100"
             @pointerdown.stop
             @click.stop="emit('remove')"
           >✕</DawButton>
         </span>
       </div>
-      <canvas ref="canvasEl" class="min-h-0 w-full flex-1"></canvas>
+      <div class="relative min-h-0 flex-1 bg-bg/50">
+        <canvas ref="canvasEl" class="h-full w-full"></canvas>
+      </div>
     </div>
 
     <!-- Fade ramps. The gradient is the fade, the handle is its end point. -->
     <div
       v-if="(clip.fadeIn ?? 0) > 0"
-      class="pointer-events-none absolute left-0 top-0 bottom-0"
+      class="pointer-events-none absolute bottom-0 left-0 top-0"
       :style="{
         width: `${(clip.fadeIn ?? 0) * pxPerSecond}px`,
-        background: 'linear-gradient(to right, rgba(0,0,0,0.72), rgba(0,0,0,0))',
+        background: 'linear-gradient(to right, rgba(9,11,15,0.78), rgba(9,11,15,0))',
       }"
     ></div>
     <div
       v-if="(clip.fadeOut ?? 0) > 0"
-      class="pointer-events-none absolute right-0 top-0 bottom-0"
+      class="pointer-events-none absolute bottom-0 right-0 top-0"
       :style="{
         width: `${(clip.fadeOut ?? 0) * pxPerSecond}px`,
-        background: 'linear-gradient(to left, rgba(0,0,0,0.72), rgba(0,0,0,0))',
+        background: 'linear-gradient(to left, rgba(9,11,15,0.78), rgba(9,11,15,0))',
       }"
     ></div>
     <button
       type="button"
-      class="absolute left-0 top-0 z-10 h-2.5 w-2.5 cursor-ew-resize rounded-br-sm bg-white/45 hover:bg-accent1"
+      class="absolute left-0 top-0 z-10 h-2.5 w-2.5 cursor-ew-resize rounded-br-sm bg-white/30 opacity-0 transition-opacity hover:bg-accent1 group-hover/clip:opacity-100"
       title="Fade in"
       @pointerdown="onFadeDown('in', $event)"
     ></button>
     <button
       type="button"
-      class="absolute right-0 top-0 z-10 h-2.5 w-2.5 cursor-ew-resize rounded-bl-sm bg-white/45 hover:bg-accent1"
+      class="absolute right-0 top-0 z-10 h-2.5 w-2.5 cursor-ew-resize rounded-bl-sm bg-white/30 opacity-0 transition-opacity hover:bg-accent1 group-hover/clip:opacity-100"
       title="Fade out"
       @pointerdown="onFadeDown('out', $event)"
     ></button>
 
-    <div class="absolute top-0 left-0 h-full w-1.5 cursor-ew-resize bg-white/10" @pointerdown="onPointerDown('trim-left', $event)"></div>
-    <div class="absolute top-0 right-0 h-full w-1.5 cursor-ew-resize bg-white/10" @pointerdown="onPointerDown('trim-right', $event)"></div>
+    <div class="absolute left-0 top-0 h-full w-1.5 cursor-ew-resize opacity-0 transition-opacity hover:bg-accent1/35 group-hover/clip:opacity-100" @pointerdown="onPointerDown('trim-left', $event)"></div>
+    <div class="absolute right-0 top-0 h-full w-1.5 cursor-ew-resize opacity-0 transition-opacity hover:bg-accent1/35 group-hover/clip:opacity-100" @pointerdown="onPointerDown('trim-right', $event)"></div>
 
     <!-- Context menu, teleported so a narrow clip cannot clip it. -->
     <Teleport to="body">
       <div
         v-if="menuOpen"
-        class="card fixed z-[130] w-44 py-1 text-[11px] text-text"
+        class="fixed z-[130] w-44 rounded-lg border border-border-strong bg-panel-2 py-1 text-[11px] text-text shadow-2xl"
         :style="{ left: `${menuAt.x}px`, top: `${menuAt.y}px` }"
         @pointerdown.stop
       >
-        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('duplicate'))">Duplicate</DawButton>
-        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('splitAt'))">Split at playhead</DawButton>
-        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('toggleMute'))">{{ clip.muted ? 'Unmute' : 'Mute' }}</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start rounded-none px-2.5 py-1 text-left" @click="run(() => emit('duplicate'))">Duplicate</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start rounded-none px-2.5 py-1 text-left" @click="run(() => emit('splitAt'))">Split at playhead</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start rounded-none px-2.5 py-1 text-left" @click="run(() => emit('toggleMute'))">{{ clip.muted ? 'Unmute' : 'Mute' }}</DawButton>
         <div class="divider-engraved my-1"></div>
-        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('setGain', (clip.gain ?? 1) * 1.122))">Gain +1 dB</DawButton>
-        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('setGain', (clip.gain ?? 1) / 1.122))">Gain −1 dB</DawButton>
-        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('setGain', 1))">Reset gain</DawButton>
-        <DawButton variant="ghost" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('fade', { fadeIn: 0, fadeOut: 0 }))">Reset fades</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start rounded-none px-2.5 py-1 text-left" @click="run(() => emit('setGain', (clip.gain ?? 1) * 1.122))">Gain +1 dB</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start rounded-none px-2.5 py-1 text-left" @click="run(() => emit('setGain', (clip.gain ?? 1) / 1.122))">Gain −1 dB</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start rounded-none px-2.5 py-1 text-left" @click="run(() => emit('setGain', 1))">Reset gain</DawButton>
+        <DawButton variant="ghost" class="w-full justify-start rounded-none px-2.5 py-1 text-left" @click="run(() => emit('fade', { fadeIn: 0, fadeOut: 0 }))">Reset fades</DawButton>
         <div class="divider-engraved my-1"></div>
-        <DawButton variant="danger" class="w-full justify-start px-2 py-1 text-left" @click="run(() => emit('remove'))">Delete</DawButton>
+        <DawButton variant="danger" class="w-full justify-start rounded-none px-2.5 py-1 text-left" @click="run(() => emit('remove'))">Delete</DawButton>
       </div>
     </Teleport>
   </div>

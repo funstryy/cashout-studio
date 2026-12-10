@@ -138,25 +138,29 @@ function cycleColor(): void {
 </script>
 
 <template>
-  <div class="flex border-b border-border/60">
-    <!-- One row high, like every other workstation. See the note on
-         menuOpen above for why this is not a stylistic choice. -->
-    <div class="relative flex h-[72px] w-56 shrink-0 flex-col justify-center gap-1 border-r border-black px-1.5">
+  <div class="group/lane flex border-b border-border/70">
+    <!-- Compact Pro DAW track header -->
+    <div class="relative flex h-[74px] w-56 shrink-0 flex-col justify-center gap-1 border-r border-border bg-panel pl-2.5 pr-2 transition-colors group-hover/lane:bg-panel-2/40">
+      <!-- Left-edge track colour bar (click to cycle) -->
+      <button
+        type="button"
+        class="absolute bottom-1 left-0.5 top-1 w-1 rounded-full transition-transform hover:scale-x-125"
+        :style="{ background: laneColor }"
+        :title="t('timeline.trackColor')"
+        @click="cycleColor"
+      ></button>
+
       <div class="flex items-center gap-1">
-        <DawButton
-          class="h-3.5 w-2.5 shrink-0 px-0"
-          :style="{ background: laneColor }"
-          :title="t('timeline.trackColor')"
-          @click="cycleColor"
-        ></DawButton>
         <input
           :value="lane.name"
           :placeholder="t('timeline.trackNamePlaceholder')"
-          class="min-w-0 flex-1 rounded-[1px] bg-transparent px-1 py-0.5 text-[11px] font-medium text-text outline-none focus:bg-black/50"
+          class="min-w-0 flex-1 rounded-sm bg-transparent px-1 py-0.5 text-[11px] font-medium text-text outline-none transition-colors hover:bg-panel-2/60 focus:bg-bg focus:ring-1 focus:ring-accent1/40"
           @input="emit('rename', ($event.target as HTMLInputElement).value)"
         />
         <DawButton
-          class="px-1 py-0 text-[11px] leading-none"
+          size="xs"
+          variant="ghost"
+          class="px-1 text-[11px] leading-none"
           :active="menuOpen"
           :title="t('timeline.moreTitle')"
           @click="menuOpen = !menuOpen"
@@ -165,14 +169,16 @@ function cycleColor(): void {
 
       <div class="flex items-center gap-1">
         <DawButton
-          class="h-[15px] w-[17px] px-0 text-[9px] font-semibold leading-none"
+          size="xs"
+          class="w-[18px] px-0 font-semibold"
           :active="muted"
           accent="var(--color-status-failed)"
           :title="t('channelStrip.muteTitle')"
           @click="muted = !muted"
         >M</DawButton>
         <DawButton
-          class="h-[15px] w-[17px] px-0 text-[9px] font-semibold leading-none"
+          size="xs"
+          class="w-[18px] px-0 font-semibold"
           :active="solo"
           accent="var(--color-status-queued)"
           :title="t('channelStrip.soloTitle')"
@@ -189,32 +195,31 @@ function cycleColor(): void {
         </span>
       </div>
 
-      <div class="flex items-center gap-1">
-        <span class="engraved shrink-0 text-[8px] text-text-faint">PAN</span>
+      <div class="flex items-center gap-1.5">
+        <span class="shrink-0 text-[8px] font-semibold uppercase tracking-wider text-text-faint">PAN</span>
         <input
           v-model.number="pan"
           type="range" min="-1" max="1" step="0.01"
           class="w-12 shrink-0"
           :title="t('channelStrip.pan', { value: pan.toFixed(2) })"
         />
-        <!-- The meter sits in the header rather than in the strip, because
-             it is the one thing here you read continuously. -->
-        <div class="meter-well h-[7px] min-w-0 flex-1">
+        <!-- Continuous channel level meter -->
+        <div class="meter-well h-[6px] min-w-0 flex-1">
           <div
             class="meter-fill transition-all duration-75 ease-out"
             :style="{
               width: `${Math.min(100, Math.round((level?.peak ?? 0) * 100))}%`,
-              background: level?.clipping ? 'var(--color-status-failed)' : 'var(--color-accent1)',
-              color: level?.clipping ? 'var(--color-status-failed)' : 'var(--color-accent1)',
+              background: level?.clipping ? 'var(--color-status-failed)' : laneColor,
+              color: level?.clipping ? 'var(--color-status-failed)' : laneColor,
             }"
           />
         </div>
       </div>
 
-      <!-- Everything the header used to show permanently. -->
+      <!-- Track overflow popover -->
       <div
         v-if="menuOpen"
-        class="card absolute left-1 top-[70px] z-30 max-h-[60vh] w-64 space-y-1.5 overflow-y-auto p-2 shadow-2xl"
+        class="absolute left-1 top-[72px] z-30 max-h-[60vh] w-64 space-y-1.5 overflow-y-auto rounded-lg border border-border-strong bg-panel p-2 shadow-2xl"
       >
         <ChannelStrip
           :model-value="lane.settings"

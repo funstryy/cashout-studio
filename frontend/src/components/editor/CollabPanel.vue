@@ -10,6 +10,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCollabStore } from '../../stores/collab'
+import DawButton from '../shared/daw/DawButton.vue'
+import DawSelect from '../shared/daw/DawSelect.vue'
 
 const { t } = useI18n()
 const collab = useCollabStore()
@@ -81,35 +83,33 @@ onMounted(async () => {
         v-model="displayName"
         type="text"
         :placeholder="t('collab.namePlaceholder')"
-        class="w-full rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
+        class="well w-full px-2.5 py-1.5 text-xs text-text"
         maxlength="24"
       />
 
       <div class="grid gap-3 md:grid-cols-2">
-        <div class="space-y-1.5 rounded border border-border p-2">
+        <div class="space-y-1.5 rounded-md border border-border bg-panel-2/40 p-2.5">
           <p class="text-[10px] font-semibold uppercase tracking-wider text-text-faint">
             {{ t('collab.hostTitle') }}
           </p>
-          <select
+          <DawSelect
             v-model="address"
-            class="w-full rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
-          >
-            <option v-for="option in options" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
+            class="w-full"
+            :options="options"
+          />
           <p v-if="!collab.addresses.length" class="text-[10px] text-status-failed">
             {{ t('collab.noAddresses') }}
           </p>
-          <button
-            type="button"
-            class="accent-gradient w-full rounded px-3 py-1.5 text-xs disabled:opacity-40"
+          <DawButton
+            variant="primary"
+            size="md"
+            class="w-full"
             :disabled="!canHost || collab.connection === 'connecting'"
             @click="collab.host(displayName, address)"
-          >{{ t('collab.startHosting') }}</button>
+          >{{ t('collab.startHosting') }}</DawButton>
         </div>
 
-        <div class="space-y-1.5 rounded border border-border p-2">
+        <div class="space-y-1.5 rounded-md border border-border bg-panel-2/40 p-2.5">
           <p class="text-[10px] font-semibold uppercase tracking-wider text-text-faint">
             {{ t('collab.joinTitle') }}
           </p>
@@ -117,16 +117,16 @@ onMounted(async () => {
             v-model="inviteCode"
             type="text"
             :placeholder="t('collab.invitePlaceholder')"
-            class="w-full rounded border border-border bg-panel-2 px-2 py-1.5 font-mono text-[11px] text-text"
+            class="well w-full px-2.5 py-1.5 font-mono text-[11px] text-text"
             @keyup.enter="canJoin && collab.join(inviteCode, displayName)"
           />
           <p class="text-[10px] text-text-faint">{{ t('collab.joinWarning') }}</p>
-          <button
-            type="button"
-            class="w-full rounded border border-accent2/60 bg-accent2/10 px-3 py-1.5 text-xs text-text disabled:opacity-40"
+          <DawButton
+            size="md"
+            class="w-full"
             :disabled="!canJoin || collab.connection === 'connecting'"
             @click="collab.join(inviteCode, displayName)"
-          >{{ t('collab.joinSession') }}</button>
+          >{{ t('collab.joinSession') }}</DawButton>
         </div>
       </div>
     </template>
@@ -138,22 +138,22 @@ onMounted(async () => {
           <span class="h-2 w-2 animate-pulse rounded-full bg-accent1"></span>
           {{ collab.isHost ? t('collab.hostingNow') : t('collab.connectedTo', { host: collab.remote?.host }) }}
         </span>
-        <button
-          type="button"
-          class="ml-auto rounded border border-border px-2 py-1 text-[11px] text-text-dim hover:text-status-failed"
+        <DawButton
+          variant="danger"
+          size="sm"
+          class="ml-auto"
           @click="collab.leave()"
-        >{{ collab.isHost ? t('collab.endSession') : t('collab.leaveSession') }}</button>
+        >{{ collab.isHost ? t('collab.endSession') : t('collab.leaveSession') }}</DawButton>
       </div>
 
       <div v-if="collab.isHost && collab.invite" class="flex items-center gap-1.5">
         <code class="min-w-0 flex-1 truncate rounded bg-panel-2 px-2 py-1.5 font-mono text-[11px] text-accent1">
           {{ collab.invite }}
         </code>
-        <button
-          type="button"
-          class="rounded border border-border px-2 py-1.5 text-[11px] text-text-dim hover:text-text"
+        <DawButton
+          size="sm"
           @click="copyInvite"
-        >{{ copied ? t('collab.copied') : t('common.copy') }}</button>
+        >{{ copied ? t('collab.copied') : t('common.copy') }}</DawButton>
       </div>
 
       <!-- Who is here -->
@@ -192,15 +192,11 @@ onMounted(async () => {
           v-model="draft"
           type="text"
           :placeholder="t('collab.chatPlaceholder')"
-          class="min-w-0 flex-1 rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
+          class="well min-w-0 flex-1 px-2.5 py-1.5 text-xs text-text"
           maxlength="500"
           @keyup.enter="send"
         />
-        <button
-          type="button"
-          class="rounded border border-border px-2 py-1.5 text-[11px] text-text-dim hover:text-text"
-          @click="send"
-        >{{ t('collab.send') }}</button>
+        <DawButton size="sm" @click="send">{{ t('collab.send') }}</DawButton>
       </div>
     </template>
 

@@ -172,18 +172,23 @@ function setSidechain(slot: number, value: string): void {
 </script>
 
 <template>
-  <section class="overflow-hidden">
+  <section class="overflow-hidden bg-panel">
     <div class="flex">
       <!-- Strips -->
-      <div class="flex min-w-0 flex-1 gap-px overflow-x-auto bg-border/40 p-px">
-        <!-- Master, pinned first the way FL pins it -->
+      <div class="flex min-w-0 flex-1 gap-px overflow-x-auto bg-border/60">
+        <!-- Master, pinned first -->
         <div
-          class="flex w-[58px] shrink-0 flex-col items-center gap-1 px-1 py-2 transition-colors"
-          :class="selected == null ? 'bg-panel-3' : 'bg-panel hover:bg-panel-2'"
+          class="flex w-[70px] shrink-0 cursor-pointer flex-col items-center gap-1.5 px-1.5 py-2 transition-colors"
+          :class="selected == null ? 'bg-panel-3' : 'bg-panel hover:bg-panel-2/70'"
           @click="emit('select', null)"
         >
-          <span class="text-[10px] font-semibold text-accent1">{{ t('dawMixer.master') }}</span>
-          <div class="flex flex-1 items-end gap-1">
+          <div class="h-1 w-full rounded-full bg-accent1"></div>
+          <div class="flex w-full items-center justify-between px-0.5">
+            <span class="text-[9px] font-bold text-text-faint">M</span>
+            <span class="truncate text-[10px] font-semibold text-accent1">{{ t('dawMixer.master') }}</span>
+          </div>
+          <div class="h-[5px] w-full"></div>
+          <div class="flex flex-1 items-end gap-1.5">
             <input
               :value="gainToFader(master.volume)"
               type="range" min="0" max="1" step="0.005"
@@ -191,31 +196,37 @@ function setSidechain(slot: number, value: string): void {
               :title="dbLabel(master.volume) + ' dB'"
               @input="setMasterVolume(Number(($event.target as HTMLInputElement).value))"
             />
-            <div class="mixer-meter relative h-24 w-2 overflow-hidden">
+            <div class="mixer-meter relative h-28 w-2.5 overflow-hidden">
               <div
                 class="absolute bottom-0 w-full transition-[height] duration-75"
-                :class="masterLevel.clipping ? 'bg-status-failed' : 'bg-gradient-to-t from-accent1 to-accent2'"
+                :class="masterLevel.clipping ? 'bg-status-failed' : 'bg-gradient-to-t from-accent1 via-accent1 to-accent2'"
                 :style="{ height: `${meterHeight(masterLevel.peak)}%` }"
               ></div>
             </div>
           </div>
-          <span class="text-[9px] tabular-nums text-text-faint">{{ dbLabel(master.volume) }}</span>
+          <span class="rounded bg-bg/70 px-1.5 py-0.5 text-[9px] font-medium tabular-nums text-text-dim">{{ dbLabel(master.volume) }} dB</span>
         </div>
 
         <!-- One per track -->
         <div
           v-for="(lane, index) in lanes"
           :key="lane.id"
-          class="flex w-[58px] shrink-0 cursor-pointer flex-col items-center gap-1 px-1 py-2 transition-colors"
-          :class="selected === index ? 'bg-panel-3' : 'bg-panel hover:bg-panel-2'"
+          class="flex w-[68px] shrink-0 cursor-pointer flex-col items-center gap-1.5 px-1.5 py-2 transition-colors"
+          :class="selected === index ? 'bg-panel-3' : 'bg-panel hover:bg-panel-2/70'"
           @click="emit('select', index)"
         >
-          <span class="w-full truncate text-center text-[9px] text-text-dim" :title="lane.name">
-            {{ lane.name }}
-          </span>
+          <div
+            class="h-1 w-full rounded-full"
+            :style="{ background: lane.color ?? 'var(--color-accent2)' }"
+          ></div>
+          <div class="flex w-full items-center gap-1 px-0.5">
+            <span class="shrink-0 text-[9px] font-semibold tabular-nums text-text-faint">{{ String(index + 1).padStart(2, '0') }}</span>
+            <span class="min-w-0 flex-1 truncate text-[10px] font-medium text-text" :title="lane.name">
+              {{ lane.name }}
+            </span>
+          </div>
 
-          <!-- Pan: a slim horizontal strip rather than a knob. A knob drawn
-               at this size is a dot you cannot aim at. -->
+          <!-- Pan trim -->
           <input
             :value="lane.settings.pan"
             type="range" min="-1" max="1" step="0.02"
@@ -225,7 +236,7 @@ function setSidechain(slot: number, value: string): void {
             @input="setLanePan(index, Number(($event.target as HTMLInputElement).value))"
           />
 
-          <div class="flex flex-1 items-end gap-1">
+          <div class="flex flex-1 items-end gap-1.5">
             <input
               :value="gainToFader(lane.settings.volume)"
               type="range" min="0" max="1" step="0.005"
@@ -234,34 +245,37 @@ function setSidechain(slot: number, value: string): void {
               @click.stop
               @input="setLaneVolume(index, Number(($event.target as HTMLInputElement).value))"
             />
-            <div class="mixer-meter relative h-24 w-2 overflow-hidden">
+            <div class="mixer-meter relative h-28 w-2.5 overflow-hidden">
               <div
                 class="absolute bottom-0 w-full transition-[height] duration-75"
-                :class="laneLevels[index]?.clipping ? 'bg-status-failed' : 'bg-gradient-to-t from-accent1 to-accent2'"
+                :class="laneLevels[index]?.clipping ? 'bg-status-failed' : 'bg-gradient-to-t from-accent1 via-accent1 to-accent2'"
                 :style="{ height: `${meterHeight(laneLevels[index]?.peak ?? 0)}%` }"
               ></div>
             </div>
           </div>
 
-          <div class="flex gap-0.5">
+          <div class="flex gap-1">
             <DawButton
-              class="h-4 px-1"
+              size="xs"
+              class="w-5 px-0 font-semibold"
               :active="lane.settings.muted"
               accent="var(--color-status-failed)"
               @click.stop="toggle(index, 'muted')"
             >M</DawButton>
             <DawButton
-              class="h-4 px-1"
+              size="xs"
+              class="w-5 px-0 font-semibold"
+              accent="var(--color-status-queued)"
               :active="lane.settings.solo"
               @click.stop="toggle(index, 'solo')"
             >S</DawButton>
           </div>
-          <span class="text-[9px] tabular-nums text-text-faint">{{ dbLabel(lane.settings.volume) }}</span>
+          <span class="rounded bg-bg/70 px-1.5 py-0.5 text-[9px] tabular-nums text-text-faint">{{ dbLabel(lane.settings.volume) }}</span>
         </div>
       </div>
 
       <!-- Insert rack for the selected strip -->
-      <div class="w-56 shrink-0 border-l border-border bg-panel-2/40 p-2">
+      <div class="w-64 shrink-0 border-l border-border bg-panel-2/50 p-2.5">
         <p class="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-text-faint">
           {{ t('dawMixer.inserts') }}
         </p>
@@ -269,15 +283,16 @@ function setSidechain(slot: number, value: string): void {
           {{ t('dawMixer.masterNoInserts') }}
         </p>
 
-        <ul v-else class="space-y-0.5">
+        <ul v-else class="space-y-1">
           <li v-for="(slot, index) in slots" :key="index">
             <DawButton
+              size="xs"
               class="w-full justify-start gap-1.5"
-              :class="slot ? '' : 'border-dashed border-border'"
+              :class="slot ? '' : 'border-dashed border-border text-text-faint'"
               :active="Boolean(slot)"
               @click="emit('openPlugins', { laneIndex: selected!, pluginPath: slot?.path })"
             >
-              <span class="w-3 shrink-0 tabular-nums opacity-50">{{ index + 1 }}</span>
+              <span class="w-3.5 shrink-0 text-[9px] tabular-nums opacity-50">{{ String(index + 1).padStart(2, '0') }}</span>
               <span class="truncate">{{ slot ? slot.name : t('dawMixer.emptySlot') }}</span>
             </DawButton>
           </li>
@@ -312,14 +327,15 @@ function setSidechain(slot: number, value: string): void {
           <ul class="space-y-0.5">
             <li v-for="(effect, index) in liveInserts" :key="effect.id" class="flex items-center gap-0.5">
               <DawButton
-                class="w-3 shrink-0 px-0"
+                size="xs"
+                class="w-4 shrink-0 px-0"
                 :active="!effect.bypassed"
                 :title="t('dawMixer.bypass')"
                 @click="toggleBypass(effect.id)"
               >●</DawButton>
               <DawButton
+                size="xs"
                 class="min-w-0 flex-1 justify-start"
-                :class="editingInsert === effect.id ? 'border-accent1/60' : ''"
                 :active="editingInsert === effect.id"
                 @click="editingInsert = editingInsert === effect.id ? null : effect.id"
               >
@@ -332,13 +348,13 @@ function setSidechain(slot: number, value: string): void {
                 :title="t('dawMixer.sidechain')"
                 @update:model-value="(value: string) => setSidechain(index, value)"
               />
-              <DawButton variant="ghost" class="h-4 px-0.5 text-[8px]" @click="moveInsert(effect.id, -1)">▲</DawButton>
-              <DawButton variant="ghost" class="h-4 px-0.5 text-[8px]" @click="moveInsert(effect.id, 1)">▼</DawButton>
-              <DawButton variant="danger" class="h-4 px-0.5 text-[9px]" @click="removeInsert(effect.id)">✕</DawButton>
+              <DawButton variant="ghost" size="xs" class="px-0.5 text-[8px]" @click="moveInsert(effect.id, -1)">▲</DawButton>
+              <DawButton variant="ghost" size="xs" class="px-0.5 text-[8px]" @click="moveInsert(effect.id, 1)">▼</DawButton>
+              <DawButton variant="danger" size="xs" class="px-0.5 text-[9px]" @click="removeInsert(effect.id)">✕</DawButton>
             </li>
           </ul>
 
-          <div v-if="editing" class="mt-1.5 space-y-1 rounded border border-border bg-panel p-1.5">
+          <div v-if="editing" class="mt-1.5 space-y-1 rounded border border-border bg-panel p-2">
             <p class="text-[9px] uppercase tracking-wider text-text-faint">{{ EFFECTS[editing.kind].blurb }}</p>
             <label v-for="param in EFFECTS[editing.kind].params" :key="param.key" class="block">
               <span class="flex justify-between text-[9px] text-text-dim">
@@ -361,60 +377,40 @@ function setSidechain(slot: number, value: string): void {
 </template>
 
 <style scoped>
-/*
- * Vertical faders. `writing-mode: vertical-lr` with direction reversed is
- * the one way to get a native range input to travel upwards and still be
- * draggable and keyboard-accessible - a rotated element keeps its original
- * hit box and ends up impossible to grab.
- */
 .mixer-fader {
   writing-mode: vertical-lr;
   direction: rtl;
-  width: 22px;
-  height: 104px;
+  width: 24px;
+  height: 112px;
   padding: 0;
-  /*
-   * The throw is a slot cut down the middle of a wider landing, not a
-   * coloured pill. Drawn with a gradient rather than a child element so the
-   * input keeps its own hit box: the whole 22px is grabbable, which is what
-   * makes a fader comfortable, while only the middle 6px looks cut.
-   */
   background:
     linear-gradient(90deg,
-      transparent 0 8px,
-      #000 8px 9px,
-      #03070c 9px 13px,
-      rgba(255, 255, 255, 0.05) 13px 14px,
-      transparent 14px 100%);
+      transparent 0 9px,
+      #1a202c 9px 10px,
+      #090b0f 10px 14px,
+      rgba(255, 255, 255, 0.06) 14px 15px,
+      transparent 15px 100%);
   border: 0;
   border-radius: 0;
   box-shadow: none;
 }
 
-/*
- * The cap has to turn with the fader. The thumb's width and height stay
- * physical under `writing-mode: vertical-lr`, so a cap authored for a
- * horizontal fader arrives on a vertical one standing on its end - which
- * is what it was doing: tall and narrow on a control that travels
- * vertically, when the whole point of the shape is that it is wide across
- * the throw and thin along it.
- */
 .mixer-fader::-webkit-slider-thumb {
-  width: 20px;
-  height: 11px;
+  width: 22px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1px solid #424f68;
   background: linear-gradient(180deg,
-    #46566b 0%, #2c3947 42%,
-    #0b1117 43%, #0b1117 57%,
-    #263140 58%, #131b25 100%);
+    #354156 0%, #242c3c 42%,
+    #24e1c0 44%, #24e1c0 56%,
+    #1c2330 58%, #141923 100%);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.65);
 }
 
-/* A vertical meter is a column of lamps, so the gaps run across its width -
-   the opposite axis of the horizontal meter in the shared stylesheet. */
 .mixer-meter {
-  background: linear-gradient(180deg, #02050a 0%, #060c12 100%);
-  border: 1px solid #000;
-  border-radius: 1px;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9);
+  background: #090b0f;
+  border: 1px solid #222938;
+  border-radius: 2px;
 }
 
 .mixer-meter::after {
@@ -422,19 +418,16 @@ function setSidechain(slot: number, value: string): void {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(0deg, transparent 0 4px, rgba(0, 0, 0, 0.92) 4px 5px);
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(9, 11, 15, 0.85) 3px 4px);
 }
 
 .mixer-pan {
-  width: 46px;
-  height: 5px;
+  width: 52px;
+  height: 4px;
 }
 
-/* Pan is a trim, not a fader, so its cap is small and square-ish - the
-   same distinction a desk makes between a throw you ride and a control you
-   set once. */
 .mixer-pan::-webkit-slider-thumb {
-  width: 9px;
-  height: 13px;
+  width: 8px;
+  height: 12px;
 }
 </style>

@@ -15,6 +15,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiJson } from '../../api/http'
 import { useEditorStore } from '../../stores/editor'
+import DawButton from '../shared/daw/DawButton.vue'
 
 interface ActionSpec {
   kind: string
@@ -178,10 +179,10 @@ onBeforeUnmount(stop)
     <p class="text-xs text-text-dim">{{ t('coproducer.intro') }}</p>
 
     <div class="flex flex-wrap items-center gap-1.5">
-      <button
-        type="button"
-        class="rounded px-3 py-1.5 text-xs transition-colors"
-        :class="listening ? 'bg-accent1/15 text-text' : 'accent-gradient'"
+      <DawButton
+        :variant="listening ? 'key' : 'primary'"
+        :active="listening"
+        size="md"
         @click="listening ? stop() : start()"
       >
         <span
@@ -189,12 +190,8 @@ onBeforeUnmount(stop)
           class="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-accent1"
         ></span>
         {{ listening ? t('coproducer.stop') : t('coproducer.listen') }}
-      </button>
-      <button
-        type="button"
-        class="rounded border border-border px-3 py-1.5 text-xs text-text-dim hover:text-text"
-        @click="review"
-      >{{ t('coproducer.review') }}</button>
+      </DawButton>
+      <DawButton size="md" @click="review">{{ t('coproducer.review') }}</DawButton>
       <span v-if="status" class="text-[11px] text-text-faint">{{ status }}</span>
     </div>
 
@@ -218,16 +215,14 @@ onBeforeUnmount(stop)
             <p v-if="note.evidence" class="mt-0.5 font-mono text-[10px] text-text-faint">
               {{ note.evidence }}
             </p>
-            <button
+            <DawButton
               v-if="note.action"
-              type="button"
-              class="mt-1.5 rounded border px-2 py-1 text-[11px] transition-colors"
-              :class="applied.has(note.id)
-                ? 'border-accent1/40 text-accent1'
-                : 'border-accent2/60 bg-accent2/10 text-text hover:border-accent2'"
+              size="sm"
+              class="mt-1.5"
+              :active="applied.has(note.id)"
               :disabled="applied.has(note.id)"
               @click="apply(note)"
-            >{{ applied.has(note.id) ? t('coproducer.done') : note.action.label }}</button>
+            >{{ applied.has(note.id) ? t('coproducer.done') : note.action.label }}</DawButton>
           </div>
         </div>
       </li>

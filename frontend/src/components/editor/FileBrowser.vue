@@ -205,12 +205,14 @@ onMounted(loadRoots)
 </script>
 
 <template>
-  <aside class="card flex min-h-0 w-full flex-col overflow-hidden">
-    <header class="border-b border-border px-2.5 py-2">
+  <aside class="flex min-h-0 w-full flex-col overflow-hidden bg-panel">
+    <header class="border-b border-border bg-panel-2/60 px-2.5 py-2">
       <div class="flex items-center gap-2">
-        <h3 class="text-xs font-semibold text-text">{{ t('browser.title') }}</h3>
+        <span class="h-3 w-0.5 rounded-full bg-accent1"></span>
+        <h3 class="text-[11px] font-semibold uppercase tracking-wider text-text-dim">{{ t('browser.title') }}</h3>
         <DawButton
           v-if="cwd"
+          size="xs"
           variant="ghost"
           class="ml-auto"
           @click="cwd = null; entries = []; query = ''"

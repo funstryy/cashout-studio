@@ -109,18 +109,9 @@ const clock = computed(() => {
       </DawButton>
     </div>
 
-    <!-- Clock. The one thing on this bar meant to be read from across the
-         room, so it gets the size, the glow, and a well of its own. The
-         ghost digits behind it are the unlit segments of a real display -
-         without them a seven-segment readout looks like text. -->
-    <div class="well relative flex items-baseline gap-2.5 px-3 py-1 font-mono">
-      <span class="relative text-xl leading-none">
-        <span class="pointer-events-none absolute inset-0 tabular-nums text-white/[0.045]" aria-hidden="true">
-          {{ clock.replace(/[0-9]/g, '8') }}
-        </span>
-        <span class="readout relative tabular-nums">{{ clock }}</span>
-      </span>
-      <span class="readout-dim text-[11px] leading-none">{{ musical }}</span>
+    <div class="well flex items-baseline gap-3 px-3 py-1 font-mono">
+      <span class="readout text-base font-semibold leading-none tabular-nums">{{ clock }}</span>
+      <span class="text-[11px] leading-none tabular-nums text-text-dim">{{ musical }}</span>
     </div>
 
     <!-- Tempo -->

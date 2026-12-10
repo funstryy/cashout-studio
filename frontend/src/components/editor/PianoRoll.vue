@@ -762,8 +762,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="rollEl" class="card overflow-hidden" tabindex="0" @keydown="onKeydown" @wheel="onWheel">
-    <header class="rack-strip flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-1.5">
+  <section ref="rollEl" class="overflow-hidden rounded-lg border border-border bg-panel" tabindex="0" @keydown="onKeydown" @wheel="onWheel">
+    <header class="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border bg-panel-2/80 px-3 py-1.5">
       <h3 class="text-sm font-semibold text-text">{{ t('pianoRoll.title') }}</h3>
       <span class="max-w-40 truncate text-xs" :style="{ color: channelColor }">{{ channel.name }}</span>
 
@@ -850,19 +850,19 @@ onBeforeUnmount(() => {
       <!-- Keyboard: white keys run the full depth of the rail, black keys sit
            on top of them short and dark, so the column reads as a piano rather
            than as a list of rows. -->
-      <div class="sticky left-0 z-10 w-[52px] shrink-0 bg-panel">
+      <div class="sticky left-0 z-10 w-[52px] shrink-0 border-r border-border bg-panel">
         <div
           v-for="key in keys"
           :key="key"
           class="relative flex items-center justify-end border-b pr-1.5 text-[9px]"
           :class="isBlack(key)
-            ? 'ml-auto w-8 border-black bg-[#05080c] text-text-faint shadow-[inset_1px_0_0_rgba(255,255,255,0.05)]'
-            : 'w-full border-border/50 bg-[linear-gradient(90deg,#1a2430_0%,#0d131b_75%)] text-text-dim'"
+            ? 'ml-auto w-8 border-border/80 bg-[#090b0f] text-text-faint'
+            : 'w-full border-border/50 bg-[#181e2a] text-text-dim'"
           :style="{ height: `${KEY_HEIGHT}px` }"
         >
           <span
             v-if="key % 12 === 0 || key === MIDDLE_C"
-            :class="key === MIDDLE_C ? 'readout' : 'engraved'"
+            :class="key === MIDDLE_C ? 'font-semibold text-accent1' : 'text-text-faint'"
           >
             {{ keyName(key) }}
           </span>
@@ -873,7 +873,7 @@ onBeforeUnmount(() => {
         <!-- Grid -->
         <div
           ref="gridEl"
-          class="pr-grid relative cursor-crosshair select-none bg-[linear-gradient(180deg,#05080c_0%,#080d13_100%)] shadow-[inset_0_2px_5px_rgba(0,0,0,0.85)]"
+          class="pr-grid relative cursor-crosshair select-none bg-bg"
           :style="{ width: `${gridWidth}px`, height: `${gridHeight}px` }"
           @pointerdown="onGridDown"
         >

@@ -403,8 +403,8 @@ defineExpose({ stop, openRoll })
 </script>
 
 <template>
-  <section @pointerup="endPaint" @pointerleave="endPaint">
-    <header class="rack-strip flex flex-wrap items-center gap-2 px-3 py-2">
+  <section class="bg-panel" @pointerup="endPaint" @pointerleave="endPaint">
+    <header class="flex flex-wrap items-center gap-2 border-b border-border bg-panel-2/80 px-3 py-2">
       <DawButton
         :variant="playing ? 'danger' : 'primary'"
         class="px-3 py-1 text-xs"
@@ -573,37 +573,49 @@ defineExpose({ stop, openRoll })
         >
           <div class="flex w-[388px] shrink-0 items-center gap-1 pr-2">
             <DawButton
-              class="h-4 w-5 shrink-0 px-0"
+              size="xs"
+              class="w-5 shrink-0 px-0"
               :active="channel.enabled !== false"
               accent="var(--color-status-done)"
               :title="t('rack.enabled')"
               @click="toggleEnabled(channel)"
-            >⏻</DawButton>
+            >
+              <span class="h-1.5 w-1.5 rounded-full" :class="channel.enabled !== false ? 'bg-status-done' : 'bg-text-faint/40'"></span>
+            </DawButton>
             <DawButton
-              class="h-4 w-2.5 shrink-0 px-0"
-              :style="{ background: channel.color ?? '#24e1c0' }"
-              :title="t('rack.color')"
-              @click="cycleColor(channel)"
-            ></DawButton>
-            <DawButton
-              class="h-4 w-5 shrink-0 px-0"
+              size="xs"
+              class="w-5 shrink-0 px-0 font-semibold"
               :active="channel.settings.muted"
               accent="var(--color-status-failed)"
               :title="t('rack.mute')"
               @click="channel.settings.muted = !channel.settings.muted; changed()"
             >M</DawButton>
             <DawButton
-              class="h-4 w-5 shrink-0 px-0"
+              size="xs"
+              class="w-5 shrink-0 px-0 font-semibold"
+              accent="var(--color-status-queued)"
               :active="channel.settings.solo"
               :title="t('rack.solo')"
               @click="channel.settings.solo = !channel.settings.solo; changed()"
             >S</DawButton>
-            <input
-              v-model="channel.name"
-              type="text"
-              class="well min-w-[96px] flex-1 px-1.5 py-0.5 text-[11px] text-text"
-              @change="changed()"
-            />
+            <div
+              class="flex min-w-[106px] flex-1 items-center gap-1 rounded border border-border bg-bg/70 pl-1.5 pr-1 py-0.5"
+              :style="{ borderLeftColor: channel.color ?? '#24e1c0', borderLeftWidth: '3px' }"
+            >
+              <button
+                type="button"
+                class="h-2.5 w-2.5 shrink-0 rounded-full border border-white/15"
+                :style="{ background: channel.color ?? '#24e1c0' }"
+                :title="t('rack.color')"
+                @click="cycleColor(channel)"
+              ></button>
+              <input
+                v-model="channel.name"
+                type="text"
+                class="min-w-0 flex-1 bg-transparent text-[11px] font-medium text-text outline-none"
+                @change="changed()"
+              />
+            </div>
             <input
               v-model.number="channel.settings.volume"
               type="range" min="0" max="1.5" step="0.01"
@@ -614,23 +626,24 @@ defineExpose({ stop, openRoll })
             <input
               v-model.number="channel.pitch"
               type="number" min="-24" max="24" step="1"
-              class="well w-9 shrink-0 px-0.5 py-0.5 text-[10px] tabular-nums text-text"
+              class="well w-9 shrink-0 px-0.5 py-0.5 text-center text-[10px] tabular-nums text-text"
               :title="t('rack.pitch')"
               @change="changed()"
             />
             <DawButton
-              class="h-4 px-1"
+              size="xs"
+              class="px-1.5 font-semibold"
               :active="rollChannelId === channel.id"
               :title="t('pianoRoll.open')"
               @click="toggleRoll(channel)"
-            >▦</DawButton>
-            <DawButton class="h-4 px-1" :title="t('plugins.insert')" @click="emit('openPlugins', channel.id)">fx</DawButton>
+            >PR</DawButton>
+            <DawButton size="xs" class="px-1.5 font-semibold" :title="t('plugins.insert')" @click="emit('openPlugins', channel.id)">FX</DawButton>
             <div class="flex shrink-0 flex-col leading-none">
-              <DawButton class="h-2.5 px-0.5" :title="t('rack.moveUp')" @click="moveChannel(channel, -1)">▲</DawButton>
-              <DawButton class="h-2.5 px-0.5" :title="t('rack.moveDown')" @click="moveChannel(channel, 1)">▼</DawButton>
+              <DawButton variant="ghost" class="h-2.5 px-0.5 text-[8px]" :title="t('rack.moveUp')" @click="moveChannel(channel, -1)">▲</DawButton>
+              <DawButton variant="ghost" class="h-2.5 px-0.5 text-[8px]" :title="t('rack.moveDown')" @click="moveChannel(channel, 1)">▼</DawButton>
             </div>
-            <DawButton class="h-4 px-1" :title="t('rack.clear')" @click="clearChannel(channel)">⌫</DawButton>
-            <DawButton variant="danger" class="h-4 px-1" :title="t('rack.removeChannel')" @click="removeChannel(channel)">✕</DawButton>
+            <DawButton variant="ghost" size="xs" class="px-1 text-[9px]" :title="t('rack.clear')" @click="clearChannel(channel)">CLR</DawButton>
+            <DawButton variant="danger" size="xs" class="px-1" :title="t('rack.removeChannel')" @click="removeChannel(channel)">✕</DawButton>
           </div>
 
           <div class="flex gap-0.5">

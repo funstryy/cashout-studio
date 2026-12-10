@@ -58,96 +58,33 @@ defineExpose({ reveal })
 <template>
   <section
     ref="root"
-    class="card flex min-h-0 flex-col overflow-hidden"
-    :style="{ boxShadow: collapsed
-      ? 'inset 0 1px 0 0 var(--lip), inset 0 -1px 0 0 var(--shade)'
-      : 'inset 0 1px 0 0 var(--lip), inset 0 -1px 0 0 var(--shade), 0 4px 14px -8px rgba(0,0,0,0.9)' }"
+    class="flex min-h-0 flex-col overflow-hidden bg-panel"
   >
-    <!-- Caption strip. Short, dense, and the same height on every panel so
-         the eye can run down a column of them. -->
-    <!-- The whole caption toggles, not just the glyph. FL rolls a window up
-         when you click its title bar, and a 9px arrow is a poor target in a
-         screen full of panels. Clicks on the actions slot are excluded: the
-         buttons in there are not a request to collapse anything. -->
     <header
-      class="rack-strip relative flex h-[26px] shrink-0 select-none items-center gap-2 pl-5 pr-5"
-      :class="collapsible ? 'cursor-pointer' : ''"
-      :style="{ borderLeft: `2px solid ${accent}` }"
+      class="flex h-7 shrink-0 select-none items-center gap-2 border-b border-border bg-panel-2 px-2.5"
+      :class="collapsible ? 'cursor-pointer hover:bg-panel-3/60' : ''"
+      :style="{ borderLeft: `3px solid ${accent}` }"
       @click="collapsible && (collapsed = !collapsed)"
     >
-      <!-- Rack ears. A recessed cross-head: dark well, light rim, and a
-           notch across it. Four gradients, no image. -->
-      <span class="screw screw-l"></span>
-      <span class="screw screw-r"></span>
-
-      <!-- Power lamp. Lit when the unit is open, dark when it is rolled up,
-           which is how you read a rack from across the room. -->
       <span
         v-if="collapsible"
-        class="led h-[5px] w-[5px] shrink-0 transition-colors"
-        :style="{
-          background: collapsed ? '#10161d' : accent,
-          color: collapsed ? 'transparent' : accent,
-        }"
-      ></span>
+        class="text-[10px] text-text-faint transition-transform"
+        :class="collapsed ? '-rotate-90' : ''"
+      >▾</span>
 
       <h3
-        class="engraved truncate text-[10px] font-semibold uppercase"
-        :style="{ color: accent }"
+        class="truncate text-[11px] font-semibold uppercase tracking-wider text-text"
       >{{ title }}</h3>
 
-      <span v-if="badge" class="readout-dim truncate text-[10px]">{{ badge }}</span>
+      <span v-if="badge" class="rounded-[2px] bg-panel-3 px-1.5 py-0.5 text-[10px] tabular-nums text-text-dim">{{ badge }}</span>
 
       <div class="ml-auto flex items-center gap-1.5" @click.stop>
         <slot name="actions" />
       </div>
     </header>
 
-    <div v-show="!collapsed" class="min-h-0 flex-1 overflow-auto" :class="dense ? '' : 'p-2'">
+    <div v-show="!collapsed" class="min-h-0 flex-1 overflow-auto" :class="dense ? '' : 'p-2.5'">
       <slot />
     </div>
   </section>
 </template>
-
-<style scoped>
-/*
- * Scoped rather than global: a screw is a thing this frame draws, and
- * nothing else in the app should be reaching for it.
- *
- * Read from the outside in - a bright rim catching the light from above, a
- * dark countersunk well, then the slot cut across it. The rim is the top
- * half only, because a real screw head is lit the same way the panel is.
- */
-.screw-l { left: 7px; }
-.screw-r { right: 7px; }
-
-.screw {
-  position: absolute;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.5)),
-    #0c1118;
-  box-shadow:
-    inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.12),
-    0 0.5px 0 rgba(255, 255, 255, 0.05);
-}
-
-/* The slot. One pseudo-element, rotated, so every panel's screws are not
-   all driven to the same angle - which is the detail that makes a row of
-   them look printed rather than assembled. */
-.screw::after {
-  content: '';
-  position: absolute;
-  inset: 1.5px 0.5px;
-  border-top: 1px solid rgba(0, 0, 0, 0.75);
-  transform: rotate(28deg);
-}
-
-.screw-r::after {
-  transform: rotate(-52deg);
-}
-</style>

@@ -26,6 +26,7 @@ import {
 import type { BuiltChain, CustomPlugin, EffectKind, EffectNode } from '../../audio/customEffects'
 import { getSharedAudioCtx } from '../../composables/audioPlayback'
 import { apiFetch, apiJson } from '../../api/http'
+import DawButton from '../shared/daw/DawButton.vue'
 
 const emit = defineEmits<{ saved: [plugin: CustomPlugin] }>()
 const { t } = useI18n()
@@ -203,14 +204,10 @@ onBeforeUnmount(stopAudition)
         v-model="description"
         type="text"
         :placeholder="t('designer.describePlaceholder')"
-        class="min-w-0 flex-1 rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
+        class="well min-w-0 flex-1 px-2.5 py-1.5 text-xs text-text"
         @keyup.enter="seed"
       />
-      <button
-        type="button"
-        class="rounded border border-accent1/60 bg-accent1/10 px-3 py-1.5 text-xs text-text"
-        @click="seed"
-      >{{ t('designer.build') }}</button>
+      <DawButton variant="primary" size="md" @click="seed">{{ t('designer.build') }}</DawButton>
     </div>
     <p v-if="matched.length" class="text-[10px] text-text-faint">
       {{ t('designer.heard', { words: matched.join(', ') }) }}
@@ -228,15 +225,15 @@ onBeforeUnmount(stopAudition)
           <span class="text-[10px] tabular-nums text-text-faint">{{ index + 1 }}</span>
           <span class="text-xs font-medium text-accent1">{{ EFFECTS[node.kind].label }}</span>
           <span class="min-w-0 flex-1 truncate text-[10px] text-text-faint">{{ EFFECTS[node.kind].blurb }}</span>
-          <button
-            type="button"
-            class="px-1 text-[10px] text-text-faint hover:text-text"
+          <DawButton
+            size="xs"
+            :active="!node.bypassed"
             :title="t('designer.bypass')"
             @click="node.bypassed = !node.bypassed; refreshAudition()"
-          >{{ node.bypassed ? '○' : '●' }}</button>
-          <button type="button" class="px-1 text-[10px] text-text-faint hover:text-text" @click="move(index, -1)">↑</button>
-          <button type="button" class="px-1 text-[10px] text-text-faint hover:text-text" @click="move(index, 1)">↓</button>
-          <button type="button" class="px-1 text-[10px] text-text-faint hover:text-status-failed" @click="remove(index)">✕</button>
+          >{{ node.bypassed ? '○' : '●' }}</DawButton>
+          <DawButton variant="ghost" size="xs" @click="move(index, -1)">↑</DawButton>
+          <DawButton variant="ghost" size="xs" @click="move(index, 1)">↓</DawButton>
+          <DawButton variant="danger" size="xs" @click="remove(index)">✕</DawButton>
         </div>
 
         <div class="mt-1.5 grid gap-x-3 gap-y-1 sm:grid-cols-2">
@@ -259,13 +256,12 @@ onBeforeUnmount(stopAudition)
 
     <!-- Add -->
     <div class="flex flex-wrap gap-1">
-      <button
+      <DawButton
         v-for="kind in EFFECT_ORDER"
         :key="kind"
-        type="button"
-        class="rounded border border-border px-2 py-1 text-[10px] text-text-dim transition-colors hover:border-accent1/50 hover:text-text"
+        size="xs"
         @click="add(kind)"
-      >+ {{ EFFECTS[kind].label }}</button>
+      >+ {{ EFFECTS[kind].label }}</DawButton>
     </div>
 
     <!-- Save / audition -->
@@ -274,22 +270,22 @@ onBeforeUnmount(stopAudition)
         v-model="name"
         type="text"
         :placeholder="t('designer.namePlaceholder')"
-        class="w-44 rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
+        class="well w-44 px-2.5 py-1.5 text-xs text-text"
       />
-      <button
-        type="button"
-        class="accent-gradient rounded px-3 py-1.5 text-xs disabled:opacity-40"
+      <DawButton
+        variant="primary"
+        size="md"
         :disabled="!canSave"
         @click="save"
-      >{{ editingId ? t('designer.update') : t('common.save') }}</button>
-      <button
-        type="button"
-        class="rounded border border-border px-3 py-1.5 text-xs text-text-dim hover:text-text"
+      >{{ editingId ? t('designer.update') : t('common.save') }}</DawButton>
+      <DawButton
+        size="md"
+        :active="auditioning"
         @click="auditioning ? stopAudition() : startAudition()"
-      >{{ auditioning ? t('designer.stopAudition') : t('designer.audition') }}</button>
-      <button type="button" class="text-[11px] text-text-faint hover:text-text" @click="fresh">
+      >{{ auditioning ? t('designer.stopAudition') : t('designer.audition') }}</DawButton>
+      <DawButton variant="ghost" size="sm" @click="fresh">
         {{ t('designer.new') }}
-      </button>
+      </DawButton>
     </div>
 
     <p v-if="error" class="rounded bg-status-failed/10 p-2 text-[11px] text-status-failed">{{ error }}</p>
@@ -300,18 +296,17 @@ onBeforeUnmount(stopAudition)
         {{ t('designer.yours') }}
       </p>
       <ul class="flex flex-wrap gap-1">
-        <li v-for="plugin in saved" :key="plugin.id" class="group flex items-center">
-          <button
-            type="button"
-            class="rounded-l border border-border px-2 py-1 text-[11px] transition-colors"
-            :class="editingId === plugin.id ? 'border-accent1/60 bg-accent1/10 text-text' : 'text-text-dim hover:text-text'"
+        <li v-for="plugin in saved" :key="plugin.id" class="group flex items-center gap-0.5">
+          <DawButton
+            size="xs"
+            :active="editingId === plugin.id"
             @click="open(plugin)"
-          >{{ plugin.name }}</button>
-          <button
-            type="button"
-            class="rounded-r border border-l-0 border-border px-1 py-1 text-[10px] text-text-faint hover:text-status-failed"
+          >{{ plugin.name }}</DawButton>
+          <DawButton
+            variant="danger"
+            size="xs"
             @click="drop(plugin)"
-          >✕</button>
+          >✕</DawButton>
         </li>
       </ul>
     </div>
