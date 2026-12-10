@@ -1232,7 +1232,9 @@ const automationTargets = computed(() => buildAutomationTargets(store.project))
 
 /** The clip selected on the Playlist lane, shared with the editor panel. */
 const automationSelectedId = ref<string | null>(null)
-const automationPanel = ref<{ reveal: () => void } | null>(null)
+type ToolTab = 'coproducer' | 'mastering' | 'engine' | 'input' | 'collab' | 'designer' | 'automation' | 'genfill'
+const activeToolTab = ref<ToolTab>('coproducer')
+const automationPanel = ref<{ reveal: () => void } | null>({ reveal: () => { activeToolTab.value = 'automation' } })
 
 function onAutomationSelect(id: string) {
   automationSelectedId.value = id || null
@@ -1282,10 +1284,7 @@ async function onInputTake(take: SavedTake) {
   }
 }
 
-const collabPanel = ref<{ reveal: () => void } | null>(null)
-// The co-producer's "master it" note opens the mastering panel rather than
-// mastering behind the user's back - it is a suggestion, not an autopilot.
-const masteringPanel = ref<{ reveal: () => void } | null>(null)
+const collabPanel = ref<{ reveal: () => void } | null>({ reveal: () => { activeToolTab.value = 'collab' } })
 const rackComponent = ref<{ openRoll: (id?: string) => boolean } | null>(null)
 
 /**
@@ -1700,28 +1699,46 @@ onBeforeRouteLeave((_to, _from, next) => {
               <DawButton @click="onAddLaneClick">{{ t('editor.addTrack') }}</DawButton>
             </template>
 
-          <div class="overflow-x-auto bg-bg/60" @wheel="onTimelineWheel">
-            <div>
-              <!-- Ableton-style arrangement time ruler -->
+          <div class="relative overflow-x-auto bg-bg/60" @wheel="onTimelineWheel">
+            <div class="relative">
+              <!-- Full-height arrangement playhead across all tracks -->
+              <div
+                class="pointer-events-none absolute bottom-0 top-7 z-20 w-px bg-status-failed/85 shadow-[0_0_6px_rgba(229,56,59,0.55)]"
+                :style="{ left: (224 + store.playheadSec * store.project.pxPerSecond) + 'px' }"
+              ></div>
+
+              <!-- Arrangement time ruler -->
               <div class="flex border-b border-border bg-panel-2">
-                <div class="w-56 shrink-0 border-r border-border"></div>
+                <div class="flex w-56 shrink-0 items-center justify-between border-r border-border px-2.5 text-[9px] font-semibold uppercase tracking-wider text-text-faint">
+                  <span>Tracks</span>
+                  <span>Time</span>
+                </div>
                 <div
-                  class="relative h-6 flex-1 cursor-pointer"
+                  class="relative h-7 flex-1 cursor-pointer"
                   :style="{
                     minWidth: timelineWidthPx + 'px',
                     backgroundImage: `repeating-linear-gradient(90deg,
-                      rgba(255,255,255,0.13) 0 1px,
+                      rgba(255,255,255,0.16) 0 1px,
                       transparent 1px ${store.project.pxPerSecond}px)`,
-                    backgroundSize: `auto 7px`,
+                    backgroundSize: `auto 8px`,
                     backgroundRepeat: 'repeat-x',
                     backgroundPosition: 'left bottom',
                   }"
                   @click="onRulerClick"
                 >
+                  <!-- Loop brace -->
+                  <div
+                    v-if="loop.enabled && loop.endSec > loop.startSec"
+                    class="pointer-events-none absolute top-0 h-1.5 bg-accent1/75"
+                    :style="{
+                      left: loop.startSec * store.project.pxPerSecond + 'px',
+                      width: Math.max(4, (loop.endSec - loop.startSec) * store.project.pxPerSecond) + 'px',
+                    }"
+                  ></div>
                   <div
                     v-for="mark in rulerMarks"
                     :key="mark"
-                    class="engraved absolute top-0 bottom-0 border-l border-white/25 pl-1 text-[10px] tabular-nums text-text-dim"
+                    class="absolute bottom-0 top-0 border-l border-white/20 pl-1 pt-0.5 text-[10px] font-medium tabular-nums text-text-dim"
                     :style="{ left: mark * store.project.pxPerSecond + 'px' }"
                   >
                     {{ formatTime(mark) }}
@@ -1729,7 +1746,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                   <div
                     v-for="cursor in peerCursors"
                     :key="cursor.id"
-                    class="pointer-events-none absolute top-0 bottom-0 w-px"
+                    class="pointer-events-none absolute bottom-0 top-0 w-px"
                     :style="{ left: cursor.left + 'px', background: cursor.colour }"
                   >
                     <span
@@ -1738,10 +1755,10 @@ onBeforeRouteLeave((_to, _from, next) => {
                     >{{ cursor.name }}</span>
                   </div>
                   <div
-                    class="absolute top-0 bottom-0 w-0.5 bg-status-failed shadow-[0_0_6px_rgba(239,68,68,0.6)]"
+                    class="absolute bottom-0 top-0 w-0.5 bg-status-failed shadow-[0_0_6px_rgba(239,68,68,0.6)]"
                     :style="{ left: store.playheadSec * store.project.pxPerSecond + 'px' }"
                   >
-                    <div class="absolute -top-1 -left-1 h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-status-failed"></div>
+                    <div class="absolute -left-[4px] top-0 h-0 w-0 border-x-[4.5px] border-t-[6px] border-x-transparent border-t-status-failed"></div>
                   </div>
                 </div>
               </div>
@@ -1750,6 +1767,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                 v-for="(lane, idx) in store.project.lanes"
                 :key="lane.id"
                 :lane="lane"
+                :index="idx"
                 :px-per-second="store.project.pxPerSecond"
                 :buffers="buffers"
                 :recording="recorder.recording.value && idx === recordLaneIndex
@@ -1894,42 +1912,34 @@ onBeforeRouteLeave((_to, _from, next) => {
           </div>
           <DawButton variant="ghost" size="xs" class="px-1 text-[11px]" :title="t('common.close')" @click="toolsOpen = false">&#10005;</DawButton>
         </div>
-        <div class="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-1.5">
-        <PanelFrame :title="t('coproducer.title')" accent="#a78bfa" start-collapsed>
+
+        <!-- Compact DAW Inspector Tab Strip (replaces vertical accordion clutter) -->
+        <div class="grid shrink-0 grid-cols-4 gap-1 border-b border-border bg-panel-2/50 p-1.5">
+          <DawButton size="xs" :active="activeToolTab === 'coproducer'" @click="activeToolTab = 'coproducer'">Co-Prod</DawButton>
+          <DawButton size="xs" :active="activeToolTab === 'mastering'" @click="activeToolTab = 'mastering'">Master</DawButton>
+          <DawButton size="xs" :active="activeToolTab === 'engine'" @click="activeToolTab = 'engine'">Engine</DawButton>
+          <DawButton size="xs" :active="activeToolTab === 'input'" @click="activeToolTab = 'input'">Record</DawButton>
+          <DawButton size="xs" :active="activeToolTab === 'collab'" @click="activeToolTab = 'collab'">
+            Collab<span v-if="collab.live" class="ml-0.5 text-accent1">({{ collab.peers.length }})</span>
+          </DawButton>
+          <DawButton size="xs" :active="activeToolTab === 'designer'" @click="activeToolTab = 'designer'">FX Lab</DawButton>
+          <DawButton size="xs" :active="activeToolTab === 'automation'" @click="activeToolTab = 'automation'">Auto</DawButton>
+          <DawButton v-if="edition.has('ai_generation')" size="xs" :active="activeToolTab === 'genfill'" @click="activeToolTab = 'genfill'">Gen Fill</DawButton>
+        </div>
+
+        <div class="min-h-0 flex-1 overflow-y-auto p-2.5">
           <CoProducerPanel
-            @master="toolsOpen = true; masteringPanel?.reveal()"
+            v-if="activeToolTab === 'coproducer'"
+            @master="toolsOpen = true; activeToolTab = 'mastering'"
             @write-progression="writeProgression"
           />
-        </PanelFrame>
-
-        <PanelFrame ref="masteringPanel" :title="t('mastering.title')" accent="#f472b6" start-collapsed>
-          <MasteringPanel />
-        </PanelFrame>
-
-        <PanelFrame :title="t('engine.title')" accent="#34d399" start-collapsed>
-          <AudioEnginePanel />
-        </PanelFrame>
-
-        <PanelFrame :title="t('input.title')" accent="#f43f5e" start-collapsed>
-          <InputRecorder @saved="onInputTake" />
-        </PanelFrame>
-
-        <PanelFrame
-          ref="collabPanel"
-          :title="t('collab.title')"
-          accent="#38bdf8"
-          :badge="collab.live ? String(collab.peers.length) : ''"
-          start-collapsed
-        >
-          <CollabPanel />
-        </PanelFrame>
-
-        <PanelFrame :title="t('designer.title')" accent="#f0b429" start-collapsed>
-          <EffectDesigner />
-        </PanelFrame>
-
-        <PanelFrame ref="automationPanel" :title="t('automation.title')" accent="#24e1c0" start-collapsed>
+          <MasteringPanel v-else-if="activeToolTab === 'mastering'" />
+          <AudioEnginePanel v-else-if="activeToolTab === 'engine'" />
+          <InputRecorder v-else-if="activeToolTab === 'input'" @saved="onInputTake" />
+          <CollabPanel v-else-if="activeToolTab === 'collab'" />
+          <EffectDesigner v-else-if="activeToolTab === 'designer'" />
           <AutomationEditor
+            v-else-if="activeToolTab === 'automation'"
             :clips="store.project.automation ?? []"
             :targets="automationTargets"
             :start-sec="store.playheadSec"
@@ -1937,23 +1947,19 @@ onBeforeRouteLeave((_to, _from, next) => {
             @select="onAutomationSelect"
             @update:clips="onAutomationUpdate"
           />
-        </PanelFrame>
-
-        <PanelFrame v-if="edition.has('ai_generation')" :title="t('genFill.title')" accent="#a78bfa" start-collapsed>
           <GenerativeFill
-          :lanes="store.project.lanes"
-          :buffers="buffers"
-          :loop-start="loop.startSec"
-          :loop-end="loop.endSec"
-          :loop-enabled="loop.enabled"
-          :total-duration="store.totalDuration"
-          :engine-ready="aceRunning"
-          class="mt-4"
-          @replace-lane="onReplaceLane"
-          @new-part="onNewPart"
+            v-else-if="activeToolTab === 'genfill' && edition.has('ai_generation')"
+            :lanes="store.project.lanes"
+            :buffers="buffers"
+            :loop-start="loop.startSec"
+            :loop-end="loop.endSec"
+            :loop-enabled="loop.enabled"
+            :total-duration="store.totalDuration"
+            :engine-ready="aceRunning"
+            @replace-lane="onReplaceLane"
+            @new-part="onNewPart"
             @set-range="(r) => setLoop({ enabled: true, startSec: r.startSec, endSec: r.endSec })"
           />
-        </PanelFrame>
         </div>
       </aside>
     </div>

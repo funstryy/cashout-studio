@@ -11,6 +11,7 @@ import TimelineClip from './TimelineClip.vue'
 
 const props = defineProps<{
   lane: TimelineLane
+  index?: number
   pxPerSecond: number
   buffers: Map<string, AudioBuffer>
   snapCandidates: number[]
@@ -151,12 +152,20 @@ function cycleColor(): void {
       ></button>
 
       <div class="flex items-center gap-1">
+        <span v-if="index != null" class="shrink-0 text-[9px] font-bold tabular-nums text-text-faint">{{ String(index + 1).padStart(2, '0') }}</span>
         <input
           :value="lane.name"
           :placeholder="t('timeline.trackNamePlaceholder')"
           class="min-w-0 flex-1 rounded-sm bg-transparent px-1 py-0.5 text-[11px] font-medium text-text outline-none transition-colors hover:bg-panel-2/60 focus:bg-bg focus:ring-1 focus:ring-accent1/40"
           @input="emit('rename', ($event.target as HTMLInputElement).value)"
         />
+        <DawButton
+          size="xs"
+          class="px-1 text-[9px] font-semibold"
+          :active="applied.length > 0"
+          :title="t('plugins.insert')"
+          @click="emit('openPlugins')"
+        >FX</DawButton>
         <DawButton
           size="xs"
           variant="ghost"

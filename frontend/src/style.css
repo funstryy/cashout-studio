@@ -26,29 +26,33 @@
  * it would just read as "the app".
  */
 @theme {
-  /* Ableton Live 12 inspired neutral charcoal studio surfaces + Cashout accents */
-  --color-bg: #111317;
-  --color-panel: #1b1e24;
-  --color-panel-2: #232730;
-  --color-panel-3: #2c313d;
-  --color-border: #2f3543;
-  --color-border-strong: #3f4759;
+  /* High-contrast neutral studio elevation scale + Cashout Aqua accent */
+  --color-bg: #0e0f12;
+  --color-panel: #15161a;
+  --color-panel-2: #1b1d22;
+  --color-panel-3: #23262c;
+  --color-border: #2a2d34;
+  --color-border-strong: #3b3f48;
 
-  --color-text: #eef2f7;
-  --color-text-dim: #a5b0c2;
-  --color-text-faint: #6c778b;
+  --color-text: #eceef2;
+  --color-text-dim: #a1a6b0;
+  --color-text-faint: #767b85;
 
   --color-accent1: #24e1c0;
-  --color-accent2: #38bdf8;
+  --color-accent2: #6ea8fe;
 
-  --color-status-queued: #f59e0b;
-  --color-status-running: #38bdf8;
-  --color-status-done: #34d399;
-  --color-status-failed: #f43f5e;
+  --color-meter-low: #3ddc84;
+  --color-meter-mid: #f5c542;
+  --color-meter-clip: #ff3b3f;
+
+  --color-status-queued: #f5b942;
+  --color-status-running: #6ea8fe;
+  --color-status-done: #3ddc84;
+  --color-status-failed: #e5383b;
   --color-status-cancelled: #64748b;
 
   --color-wave-low: #1d7f9c;
-  --color-wave-mid: #38bdf8;
+  --color-wave-mid: #6ea8fe;
   --color-wave-hot: #24e1c0;
 }
 

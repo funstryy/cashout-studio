@@ -61,6 +61,44 @@ const loading = ref(false)
 const error = ref('')
 const newRoot = ref('')
 const previewing = ref<string | null>(null)
+const previewEntry = ref<Entry | null>(null)
+const browserTab = ref<'all' | 'starred' | 'folders'>('all')
+const kindFilter = ref<'all' | 'audio' | 'midi'>('all')
+
+const STARRED_KEY = 'cashout_browser_starred_v1'
+const starred = ref<Entry[]>(loadStarred())
+
+function loadStarred(): Entry[] {
+  try {
+    const raw = localStorage.getItem(STARRED_KEY)
+    return raw ? (JSON.parse(raw) as Entry[]) : []
+  } catch {
+    return []
+  }
+}
+
+function isStarred(path: string): boolean {
+  return starred.value.some((s) => s.path === path)
+}
+
+function toggleStar(entry: Entry): void {
+  if (isStarred(entry.path)) {
+    starred.value = starred.value.filter((s) => s.path !== entry.path)
+  } else {
+    starred.value = [entry, ...starred.value]
+  }
+  try {
+    localStorage.setItem(STARRED_KEY, JSON.stringify(starred.value))
+  } catch {
+    // Ignore storage quota issues.
+  }
+}
+
+const filteredEntries = computed(() => {
+  const source = browserTab.value === 'starred' ? starred.value : entries.value
+  if (kindFilter.value === 'all') return source
+  return source.filter((e) => e.is_dir || e.kind === kindFilter.value)
+})
 
 let audio: HTMLAudioElement | null = null
 let searchTimer: number | undefined
@@ -154,6 +192,7 @@ function preview(entry: Entry) {
   audio.addEventListener('ended', stopPreview, { once: true })
   void audio.play().catch(stopPreview)
   previewing.value = entry.path
+  previewEntry.value = entry
 }
 
 function stopPreview() {
@@ -206,50 +245,93 @@ onMounted(loadRoots)
 
 <template>
   <aside class="flex min-h-0 w-full flex-col overflow-hidden bg-panel">
-    <header class="border-b border-border bg-panel-2/60 px-2.5 py-2">
-      <div class="flex items-center gap-2">
+    <header class="border-b border-border bg-panel-2 px-2.5 py-2">
+      <div class="flex items-center gap-1.5">
         <span class="h-3 w-0.5 rounded-full bg-accent1"></span>
-        <h3 class="text-[11px] font-semibold uppercase tracking-wider text-text-dim">{{ t('browser.title') }}</h3>
+        <h3 class="text-[10px] font-semibold uppercase tracking-wider text-text-dim">{{ t('browser.title') }}</h3>
         <DawButton
           v-if="cwd"
           size="xs"
           variant="ghost"
           class="ml-auto"
-          @click="cwd = null; entries = []; query = ''"
+          @click="cwd = null; entries = []; query = ''; browserTab = 'all'"
         >
           {{ t('browser.allFolders') }}
         </DawButton>
       </div>
-      <input
-        v-model="query"
-        type="text"
-        :placeholder="t('browser.search')"
-        class="well mt-1.5 w-full px-2 py-1 text-[11px] text-text"
-      />
+
+      <!-- LYNX-style 3-mode browser tabs + filter pills -->
+      <div class="mt-1.5 flex items-center gap-0.5 rounded bg-bg p-0.5">
+        <DawButton
+          size="xs"
+          class="flex-1"
+          :active="browserTab === 'all'"
+          @click="browserTab = 'all'"
+        >ALL</DawButton>
+        <DawButton
+          size="xs"
+          class="flex-1"
+          :active="browserTab === 'starred'"
+          @click="browserTab = 'starred'"
+        >★ {{ starred.length || '' }}</DawButton>
+        <DawButton
+          size="xs"
+          class="flex-1"
+          :active="browserTab === 'folders'"
+          @click="browserTab = 'folders'; cwd = null"
+        >FOLDERS</DawButton>
+      </div>
+
+      <div class="mt-1.5 flex items-center gap-1">
+        <input
+          v-model="query"
+          type="text"
+          :placeholder="t('browser.search')"
+          class="well min-w-0 flex-1 px-2 py-1 text-[11px] text-text"
+        />
+        <DawButton
+          size="xs"
+          :active="kindFilter === 'audio'"
+          title="Filter audio"
+          @click="kindFilter = kindFilter === 'audio' ? 'all' : 'audio'"
+        >WAV</DawButton>
+        <DawButton
+          size="xs"
+          :active="kindFilter === 'midi'"
+          title="Filter MIDI"
+          @click="kindFilter = kindFilter === 'midi' ? 'all' : 'midi'"
+        >MID</DawButton>
+      </div>
     </header>
 
     <!-- Breadcrumbs -->
-    <div v-if="trail.length && !searching" class="flex flex-wrap items-center gap-0.5 px-2.5 py-1 text-[10px]">
+    <div v-if="trail.length && !searching && browserTab === 'all'" class="flex flex-wrap items-center gap-0.5 border-b border-border/50 bg-panel-2/40 px-2 py-1 text-[10px]">
       <template v-for="(crumb, index) in trail" :key="crumb.path">
-        <DawButton variant="ghost" class="truncate" @click="open(crumb.path)">{{ crumb.label }}</DawButton>
+        <DawButton variant="ghost" size="xs" class="truncate px-1" @click="open(crumb.path)">{{ crumb.label }}</DawButton>
         <span v-if="index < trail.length - 1" class="text-text-faint">/</span>
       </template>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
+    <div class="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
       <p v-if="loading" class="px-1 py-2 text-[11px] text-text-faint">{{ t('common.loading') }}</p>
       <p v-else-if="error" class="px-1 py-2 text-[11px] text-status-failed">{{ error }}</p>
 
       <!-- Root list -->
-      <ul v-else-if="!cwd && !searching" class="space-y-0.5">
-        <li v-for="root in roots" :key="root.key" class="group flex items-center">
-          <DawButton class="min-w-0 flex-1 justify-start gap-1.5" @click="open(root.path)">
-            <span class="text-accent2">▸</span>
+      <ul v-else-if="browserTab === 'folders' || (!cwd && !searching && browserTab === 'all')" class="space-y-0.5">
+        <li v-for="root in roots" :key="root.key" class="group flex items-center gap-0.5">
+          <DawButton
+            variant="ghost"
+            size="sm"
+            class="min-w-0 flex-1 justify-start gap-2 rounded border border-transparent hover:border-border hover:bg-panel-2"
+            @click="browserTab = 'all'; open(root.path)"
+          >
+            <span class="h-2 w-2 shrink-0 rounded-sm bg-accent2"></span>
             <span class="truncate">{{ root.label }}</span>
           </DawButton>
           <DawButton
             v-if="root.removable"
             variant="danger"
+            size="xs"
             class="opacity-0 group-hover:opacity-100"
             :title="t('browser.removeFolder')"
             @click="dropRoot(root)"
@@ -257,23 +339,25 @@ onMounted(loadRoots)
         </li>
       </ul>
 
-      <!-- Directory / search results -->
+      <!-- Directory / search / starred results -->
       <ul v-else class="space-y-0.5">
-        <li v-if="!entries.length" class="px-1 py-2 text-[11px] text-text-faint">
-          {{ searching ? t('browser.noMatches') : t('browser.emptyFolder') }}
+        <li v-if="!filteredEntries.length" class="px-2 py-3 text-[11px] text-text-faint">
+          {{ browserTab === 'starred' ? 'No starred items yet — hover any sample and click ★.' : (searching ? t('browser.noMatches') : t('browser.emptyFolder')) }}
         </li>
         <li
-          v-for="entry in entries"
+          v-for="entry in filteredEntries"
           :key="entry.path"
-          class="group flex items-center gap-1 rounded px-1.5 py-1 hover:bg-panel-2"
+          class="group flex items-center gap-1 rounded px-1.5 py-1 transition-colors hover:bg-panel-2"
+          :class="previewing === entry.path ? 'bg-panel-3 ring-1 ring-accent1/40' : ''"
           :draggable="!entry.is_dir"
           @dragstart="onDragStart($event, entry)"
         >
           <DawButton
             v-if="entry.is_dir"
             variant="ghost"
+            size="xs"
             class="min-w-0 flex-1 justify-start gap-1.5"
-            @click="open(entry.path)"
+            @click="browserTab = 'all'; open(entry.path)"
           >
             <span class="text-accent2">▸</span>
             <span class="truncate">{{ entry.name }}</span>
@@ -281,7 +365,8 @@ onMounted(loadRoots)
 
           <template v-else>
             <DawButton
-              class="shrink-0"
+              size="xs"
+              class="w-5 shrink-0 px-0"
               :active="previewing === entry.path"
               :title="t('browser.preview')"
               @click="preview(entry)"
@@ -289,8 +374,21 @@ onMounted(loadRoots)
             <span class="min-w-0 flex-1 truncate text-[11px] text-text-dim" :title="entry.path">
               {{ entry.name }}
             </span>
+            <span
+              class="shrink-0 rounded px-1 text-[8px] font-semibold uppercase"
+              :class="entry.kind === 'audio' ? 'bg-accent1/15 text-accent1' : 'bg-accent2/15 text-accent2'"
+            >{{ entry.kind === 'audio' ? 'WAV' : 'MID' }}</span>
             <span class="shrink-0 text-[9px] tabular-nums text-text-faint">{{ sizeLabel(entry.size) }}</span>
             <DawButton
+              variant="ghost"
+              size="xs"
+              class="shrink-0 px-1"
+              :class="isStarred(entry.path) ? 'text-status-queued opacity-100' : 'opacity-0 group-hover:opacity-100'"
+              title="Star"
+              @click="toggleStar(entry)"
+            >★</DawButton>
+            <DawButton
+              size="xs"
               class="shrink-0 transition-opacity"
               :class="props.alwaysShowPick ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'"
               :active="props.alwaysShowPick"
@@ -302,7 +400,22 @@ onMounted(loadRoots)
       </ul>
     </div>
 
-    <footer class="border-t border-border px-2 py-1.5">
+    <!-- Audition bar (shows active previewed sample) -->
+    <div v-if="previewEntry" class="flex items-center gap-1.5 border-t border-border bg-panel-3/70 px-2 py-1.5">
+      <DawButton
+        size="xs"
+        :active="Boolean(previewing)"
+        @click="previewing ? stopPreview() : preview(previewEntry)"
+      >{{ previewing ? '■' : '▶' }}</DawButton>
+      <span class="min-w-0 flex-1 truncate text-[10px] font-medium text-text">{{ previewEntry.name }}</span>
+      <DawButton
+        variant="primary"
+        size="xs"
+        @click="emit('pick', { path: previewEntry.path, name: previewEntry.name })"
+      >+ Add</DawButton>
+    </div>
+
+    <footer class="border-t border-border bg-panel-2/40 px-2 py-1.5">
       <div class="flex gap-1">
         <input
           v-model="newRoot"
@@ -311,7 +424,7 @@ onMounted(loadRoots)
           class="well min-w-0 flex-1 px-1.5 py-1 text-[10px] text-text"
           @keyup.enter="addRoot"
         />
-        <DawButton @click="addRoot">+</DawButton>
+        <DawButton size="xs" @click="addRoot">+</DawButton>
       </div>
       <p class="mt-1 text-[9px] leading-snug text-text-faint">{{ t('browser.dragHint') }}</p>
     </footer>
