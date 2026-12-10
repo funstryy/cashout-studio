@@ -32,8 +32,8 @@ OUT = HERE / ("hero-ru.png" if LANG == "ru" else "hero.png")
 
 COPY = {
     "en": {
-        "pill": "CASHOUT STUDIO V2 · PRO DAW + LOCAL AI",
-        "head": ("Your ideas.", "Real tracks.", "Cashout Studio V2."),
+        "pill": "CASHOUT STUDIO 2.1.0 · PRO DAW + LOCAL AI",
+        "head": ("Your ideas.", "Real tracks.", "Cashout Studio 2.1."),
         "sub": [
             "A complete digital audio workstation with a native C++",
             "audio engine, FL-style console mixer, built-in multiplayer,",

@@ -4,7 +4,7 @@
   <img src="frontend/public/cashout-studio-logo.svg" width="88" height="88" alt="Cashout Studio V2">
 </p>
 
-<h1 align="center">Cashout Studio V2</h1>
+<h1 align="center">Cashout Studio 2.1.0</h1>
 <p align="center"><i>Made by Cashout PT.5 · <a href="https://github.com/funstryy/cashout-studio">github.com/funstryy/cashout-studio</a></i></p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-V2-24e1c0?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.1.0-24e1c0?style=flat-square">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-22c55e?style=flat-square"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0f0f14?style=flat-square">
   <img alt="Audio" src="https://img.shields.io/badge/audio-WASAPI%20%2B%20VST3-24e1c0?style=flat-square">
