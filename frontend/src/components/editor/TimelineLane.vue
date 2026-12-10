@@ -7,6 +7,7 @@ import { lanePlugins } from '../../audio/timelineTypes'
 import type { AppliedPlugin, Clip, TimelineLane } from '../../audio/timelineTypes'
 import ChannelStrip from '../shared/ChannelStrip.vue'
 import DawButton from '../shared/daw/DawButton.vue'
+import DawKnob from '../shared/daw/DawKnob.vue'
 import TimelineClip from './TimelineClip.vue'
 
 const props = defineProps<{
@@ -205,13 +206,18 @@ function cycleColor(): void {
       </div>
 
       <div class="flex items-center gap-1.5">
-        <span class="shrink-0 text-[8px] font-semibold uppercase tracking-wider text-text-faint">PAN</span>
-        <input
-          v-model.number="pan"
-          type="range" min="-1" max="1" step="0.01"
-          class="w-12 shrink-0"
+        <DawKnob
+          v-model="pan"
+          :min="-1"
+          :max="1"
+          :step="0.02"
+          :default-value="0"
+          bipolar
+          :size="20"
+          accent="var(--color-accent2)"
           :title="t('channelStrip.pan', { value: pan.toFixed(2) })"
         />
+        <span class="shrink-0 text-[8px] font-semibold uppercase tracking-wider text-text-faint">PAN</span>
         <!-- Continuous channel level meter -->
         <div class="meter-well h-[6px] min-w-0 flex-1">
           <div

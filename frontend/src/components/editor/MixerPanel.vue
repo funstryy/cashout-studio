@@ -22,6 +22,7 @@ import type { ChannelSettings, MasterSettings } from '../../audio/mixerEngine'
 import { EFFECTS, EFFECT_ORDER, newEffect } from '../../audio/customEffects'
 import type { EffectKind, EffectNode } from '../../audio/customEffects'
 import DawButton from '../shared/daw/DawButton.vue'
+import DawKnob from '../shared/daw/DawKnob.vue'
 import DawSelect from '../shared/daw/DawSelect.vue'
 
 const props = defineProps<{
@@ -324,19 +325,21 @@ function setSidechain(slot: number, value: string): void {
             </span>
           </div>
 
-          <!-- Pan + numeric readout -->
-          <div class="flex w-full items-center gap-1" @click.stop>
-            <input
-              :value="lane.settings.pan"
-              type="range" min="-1" max="1" step="0.02"
-              class="mixer-pan min-w-0 flex-1"
+          <!-- Rotary Pan Knob -->
+          <div class="flex w-full items-center justify-center py-0.5" @click.stop>
+            <DawKnob
+              :model-value="lane.settings.pan"
+              :min="-1"
+              :max="1"
+              :step="0.02"
+              :default-value="0"
+              bipolar
+              :size="28"
+              accent="var(--color-accent2)"
+              :value-text="panLabel(lane.settings.pan)"
               :title="`${t('dawMixer.pan')} ${panLabel(lane.settings.pan)} (double-click: C)`"
-              @dblclick.stop="setLanePan(index, 0)"
-              @input="setLanePan(index, Number(($event.target as HTMLInputElement).value))"
+              @update:model-value="setLanePan(index, $event)"
             />
-            <span class="w-5 shrink-0 text-right text-[8px] font-semibold tabular-nums text-accent2">
-              {{ panLabel(lane.settings.pan) }}
-            </span>
           </div>
 
           <!-- Strip DSP badges -->
@@ -405,8 +408,8 @@ function setSidechain(slot: number, value: string): void {
         </div>
       </div>
 
-      <!-- Right-side Channel Inspector (Channel DSP + Insert Rack) -->
-      <div class="flex w-80 shrink-0 flex-col border-l border-border bg-panel-2/70">
+      <!-- Right-side Channel Inspector (Rotary DSP Rack + Insert Slots) -->
+      <div class="flex w-[340px] shrink-0 flex-col border-l border-border bg-panel-2/70">
         <!-- Selected channel header + tab bar -->
         <div class="flex items-center justify-between border-b border-border bg-panel-3/60 px-2.5 py-1.5">
           <span class="truncate text-[11px] font-semibold text-text">
@@ -418,76 +421,80 @@ function setSidechain(slot: number, value: string): void {
           </div>
         </div>
 
-        <!-- Tab 1: Built-in Channel DSP (3-Band EQ, Compressor, Reverb Send) -->
-        <div v-if="inspectorTab === 'dsp'" class="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2.5">
+        <!-- Tab 1: Rotary Channel Strip DSP (zero-scroll hardware layout) -->
+        <div v-if="inspectorTab === 'dsp'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
           <!-- 3-Band EQ -->
-          <div class="rounded border border-border bg-panel p-2">
-            <div class="mb-1.5 flex items-center justify-between">
-              <span class="text-[10px] font-semibold uppercase tracking-wider text-accent2">3-Band EQ</span>
+          <div class="rounded-md border border-border bg-panel p-2">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-[9px] font-semibold uppercase tracking-wider text-accent2">3-Band EQ</span>
               <DawButton variant="ghost" size="xs" @click="resetEq">Reset</DawButton>
             </div>
-            <div class="space-y-1.5">
-              <label v-for="band in (['low', 'mid', 'high'] as const)" :key="band" class="flex items-center gap-2">
-                <span class="w-9 shrink-0 text-[10px] uppercase text-text-dim">{{ band }}</span>
-                <input
-                  type="range" min="-12" max="12" step="0.5"
-                  :value="activeChannelDsp.eq?.[band] ?? 0"
-                  class="min-w-0 flex-1"
-                  @input="updateEq(band, Number(($event.target as HTMLInputElement).value))"
-                />
-                <span class="w-12 shrink-0 text-right text-[10px] tabular-nums text-text-dim">
-                  {{ (activeChannelDsp.eq?.[band] ?? 0) > 0 ? '+' : '' }}{{ (activeChannelDsp.eq?.[band] ?? 0).toFixed(1) }} dB
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <!-- Compressor -->
-          <div class="rounded border border-border bg-panel p-2">
-            <span class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-accent3">Compressor</span>
-            <div class="space-y-1.5">
-              <label class="flex items-center gap-2">
-                <span class="w-12 shrink-0 text-[10px] text-text-dim">Thresh</span>
-                <input
-                  type="range" min="-60" max="0" step="1"
-                  :value="activeChannelDsp.comp?.threshold ?? -24"
-                  class="min-w-0 flex-1"
-                  @input="updateComp('threshold', Number(($event.target as HTMLInputElement).value))"
-                />
-                <span class="w-12 shrink-0 text-right text-[10px] tabular-nums text-text-dim">
-                  {{ Math.round(activeChannelDsp.comp?.threshold ?? -24) }} dB
-                </span>
-              </label>
-              <label class="flex items-center gap-2">
-                <span class="w-12 shrink-0 text-[10px] text-text-dim">Ratio</span>
-                <input
-                  type="range" min="1" max="20" step="0.5"
-                  :value="activeChannelDsp.comp?.ratio ?? 1"
-                  class="min-w-0 flex-1"
-                  @input="updateComp('ratio', Number(($event.target as HTMLInputElement).value))"
-                />
-                <span class="w-12 shrink-0 text-right text-[10px] tabular-nums text-text-dim">
-                  {{ (activeChannelDsp.comp?.ratio ?? 1).toFixed(1) }}:1
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <!-- Reverb Send -->
-          <div class="rounded border border-border bg-panel p-2">
-            <span class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-accent1">Reverb Send</span>
-            <label class="flex items-center gap-2">
-              <span class="w-12 shrink-0 text-[10px] text-text-dim">Mix</span>
-              <input
-                type="range" min="0" max="1" step="0.01"
-                :value="activeChannelDsp.reverb?.mix ?? 0"
-                class="min-w-0 flex-1"
-                @input="updateReverb(Number(($event.target as HTMLInputElement).value))"
+            <div class="grid grid-cols-3 gap-2 justify-items-center">
+              <DawKnob
+                v-for="band in (['low', 'mid', 'high'] as const)"
+                :key="band"
+                :model-value="activeChannelDsp.eq?.[band] ?? 0"
+                :min="-12"
+                :max="12"
+                :step="0.5"
+                :default-value="0"
+                bipolar
+                :size="36"
+                accent="var(--color-accent2)"
+                :label="band"
+                :value-text="`${(activeChannelDsp.eq?.[band] ?? 0) > 0 ? '+' : ''}${(activeChannelDsp.eq?.[band] ?? 0).toFixed(1)} dB`"
+                @update:model-value="updateEq(band, $event)"
               />
-              <span class="w-12 shrink-0 text-right text-[10px] tabular-nums text-text-dim">
-                {{ Math.round((activeChannelDsp.reverb?.mix ?? 0) * 100) }}%
-              </span>
-            </label>
+            </div>
+          </div>
+
+          <!-- Dynamics + Reverb Send side by side -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="rounded-md border border-border bg-panel p-2">
+              <span class="mb-2 block text-[9px] font-semibold uppercase tracking-wider text-accent3">Compressor</span>
+              <div class="grid grid-cols-2 gap-1 justify-items-center">
+                <DawKnob
+                  :model-value="activeChannelDsp.comp?.threshold ?? -24"
+                  :min="-60"
+                  :max="0"
+                  :step="1"
+                  :default-value="-24"
+                  :size="34"
+                  accent="var(--color-accent3)"
+                  label="Thresh"
+                  :value-text="`${Math.round(activeChannelDsp.comp?.threshold ?? -24)} dB`"
+                  @update:model-value="updateComp('threshold', $event)"
+                />
+                <DawKnob
+                  :model-value="activeChannelDsp.comp?.ratio ?? 1"
+                  :min="1"
+                  :max="20"
+                  :step="0.5"
+                  :default-value="1"
+                  :size="34"
+                  accent="var(--color-accent3)"
+                  label="Ratio"
+                  :value-text="`${(activeChannelDsp.comp?.ratio ?? 1).toFixed(1)}:1`"
+                  @update:model-value="updateComp('ratio', $event)"
+                />
+              </div>
+            </div>
+
+            <div class="rounded-md border border-border bg-panel p-2 flex flex-col items-center">
+              <span class="mb-2 self-start text-[9px] font-semibold uppercase tracking-wider text-accent1">Reverb</span>
+              <DawKnob
+                :model-value="activeChannelDsp.reverb?.mix ?? 0"
+                :min="0"
+                :max="1"
+                :step="0.01"
+                :default-value="0"
+                :size="34"
+                accent="var(--color-accent1)"
+                label="Send"
+                :value-text="`${Math.round((activeChannelDsp.reverb?.mix ?? 0) * 100)}%`"
+                @update:model-value="updateReverb($event)"
+              />
+            </div>
           </div>
         </div>
 

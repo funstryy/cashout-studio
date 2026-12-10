@@ -1298,7 +1298,8 @@ const rackComponent = ref<{ openRoll: (id?: string) => boolean } | null>(null)
  */
 type DockTab = 'rack' | 'mixer'
 const dockTab = ref<DockTab | null>('mixer')
-const toolsOpen = ref(true)
+const dockMaximized = ref(false)
+const toolsOpen = ref(false)
 
 const DOCK_HEIGHT_KEY = 'cashout_dock_height'
 
@@ -1310,9 +1311,9 @@ const dockHeight = ref(readDockHeight())
 function readDockHeight(): number {
   try {
     const saved = Number(localStorage.getItem(DOCK_HEIGHT_KEY))
-    return Number.isFinite(saved) && saved >= 120 ? saved : 260
+    return Number.isFinite(saved) && saved >= 120 ? saved : 280
   } catch {
-    return 260
+    return 280
   }
 }
 
@@ -1604,6 +1605,18 @@ onBeforeRouteLeave((_to, _from, next) => {
           ></span>
           <span class="text-[9px] text-text-faint">{{ item.key }}</span>{{ t(item.label) }}
         </DawButton>
+        <DawButton
+          class="h-6 gap-1.5 px-2 text-[11px]"
+          :active="toolsOpen"
+          title="Toggle Tools Inspector"
+          @click="toolsOpen = !toolsOpen"
+        >
+          <span
+            class="led h-[4px] w-[4px]"
+            :class="toolsOpen ? 'bg-accent2' : 'bg-panel-3 text-transparent'"
+          ></span>
+          {{ t('editor.toolsRail') }}
+        </DawButton>
       </template>
     </MenuBar>
 
@@ -1654,8 +1667,8 @@ onBeforeRouteLeave((_to, _from, next) => {
       </aside>
 
       <main class="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
-        <!-- Arrangement pane -->
-        <div class="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-panel">
+        <!-- Arrangement pane (hidden when Mixer/Rack is maximized) -->
+        <div v-show="!dockMaximized || !dockTab" class="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-panel">
           <template v-if="!store.loading && !loadingAudio">
           <!-- Loop range and zoom live with the playlist they act on, not on the
                transport: they are per-view settings, not per-song ones. -->
@@ -1824,11 +1837,13 @@ onBeforeRouteLeave((_to, _from, next) => {
         <section
           v-if="dockTab && !store.loading && !loadingAudio"
           class="flex shrink-0 flex-col overflow-hidden rounded-md border border-border bg-panel"
-          :style="{ height: dockHeight + 'px' }"
+          :class="dockMaximized ? 'min-h-0 flex-1' : ''"
+          :style="dockMaximized ? undefined : { height: dockHeight + 'px' }"
         >
           <!-- Draggable. A dock you cannot resize is the thing people
                complain about in every DAW that has one. -->
           <div
+            v-if="!dockMaximized"
             class="h-1 shrink-0 cursor-row-resize bg-border/60 transition-colors hover:bg-accent1/70"
             @pointerdown="startDockResize"
           ></div>
@@ -1842,6 +1857,12 @@ onBeforeRouteLeave((_to, _from, next) => {
               dense
             >
               <template #actions>
+                <DawButton
+                  size="xs"
+                  :active="dockMaximized"
+                  title="Maximize / Restore Mixer"
+                  @click="dockMaximized = !dockMaximized"
+                >{{ dockMaximized ? '⤡' : '⤢' }}</DawButton>
                 <DawSelect
                   :model-value="exportFormat"
                   :options="[{ value: 'wav', label: 'WAV' }, { value: 'mp3', label: 'MP3' }]"
