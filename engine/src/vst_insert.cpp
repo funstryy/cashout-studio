@@ -189,6 +189,7 @@ public:
     int processCalls() const override;
     int changeBlocks() const override;
     int lastChangeId() const override;
+    int lastProcessResult() const override;
     std::string getState() override;
     bool setState(const std::string& hex) override;
     int expressionCount() const override;
@@ -294,6 +295,7 @@ struct InProcessVstInsert::Impl {
     std::atomic<int> processCalls{0};
     std::atomic<int> changeBlocks{0};
     std::atomic<std::uint32_t> lastChangeId{0};
+    std::atomic<int> lastProcessResult{-999};
 
     std::string name{"plugin"};
     int channels{2};
@@ -345,7 +347,10 @@ struct InProcessVstInsert::Impl {
         outputBus.channelBuffers32 = outputPointers.data();
 
         context.sampleRate = sampleRate;
-        context.state = ProcessContext::kPlaying;
+        context.state = ProcessContext::kPlaying | ProcessContext::kTempoValid | ProcessContext::kTimeSigValid;
+        context.tempo = 120.0;
+        context.timeSigNumerator = 4;
+        context.timeSigDenominator = 4;
 
         // Sized once so addParameterData never allocates on the audio
         // thread. The SDK's ParameterChanges grows its queue list on demand,
@@ -910,6 +915,7 @@ std::string InProcessVstInsert::hostRequestCid() const { return impl_->hostReque
 int InProcessVstInsert::processCalls() const { return impl_->processCalls.load(); }
 int InProcessVstInsert::changeBlocks() const { return impl_->changeBlocks.load(); }
 int InProcessVstInsert::lastChangeId() const { return static_cast<int>(impl_->lastChangeId.load()); }
+int InProcessVstInsert::lastProcessResult() const { return impl_->lastProcessResult.load(); }
 
 int InProcessVstInsert::unitCount() const {
     auto& impl = *impl_;
@@ -1075,6 +1081,7 @@ void InProcessVstInsert::process(float* const* channels, int channelCount, std::
     data.inputEvents = &impl.inputEvents;
 
     const tresult processResult = impl.processor->process(data);
+    impl.lastProcessResult.store(static_cast<int>(processResult), std::memory_order_relaxed);
     // The plugin has had its chance at this block's events; the next block
     // starts empty whatever the result.
     impl.inputEvents.clear();

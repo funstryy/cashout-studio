@@ -62,6 +62,7 @@ public:
     virtual int processCalls() const = 0;
     virtual int changeBlocks() const = 0;
     virtual int lastChangeId() const = 0;
+    virtual int lastProcessResult() const = 0;
     /** The plugin's state (component + controller) as a hex string, or empty
      *  on failure. What a project saves to reopen the plugin exactly. */
     virtual std::string getState() = 0;

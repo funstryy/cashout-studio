@@ -151,6 +151,8 @@ _APP_ROOT = Path(__file__).resolve().parents[2]
 def engine_executable() -> Optional[Path]:
     """Where the built engine is, in a checkout or beside a packaged build."""
     candidates = [
+        _APP_ROOT / "engine" / "build-vst3" / "Release" / "cashout_engine.exe",
+        _APP_ROOT / "engine" / "build-vst3" / "cashout_engine.exe",
         _APP_ROOT / "engine" / "build" / "Release" / "cashout_engine.exe",
         _APP_ROOT / "engine" / "build-core" / "Release" / "cashout_engine.exe",
         # Single-config generators (Ninja/Makefiles) put the binary directly in

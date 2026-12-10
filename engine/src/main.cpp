@@ -1354,6 +1354,7 @@ std::string Engine::handle(const std::string& line) {
             .field("processCalls", static_cast<long long>(vst->processCalls()))
             .field("changeBlocks", static_cast<long long>(vst->changeBlocks()))
             .field("lastChangeId", static_cast<long long>(vst->lastChangeId()))
+            .field("lastProcessResult", static_cast<long long>(vst->lastProcessResult()))
             .field("vtableModule", vst->vtableModule())
             .field("slot0", vst->vtableEntry(0))
             .field("slot8", vst->vtableEntry(8))

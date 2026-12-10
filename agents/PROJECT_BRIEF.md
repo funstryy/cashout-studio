@@ -13,7 +13,7 @@ verified in this workspace; nothing is aspirational unless it says so.
 | Root specification | `C:\Users\lucyn\Desktop\Cashout Studio 2.0\AGENTS.md` |
 | Second directive set | `C:\Users\lucyn\Desktop\Cashout Studio 2.0\AGENTS2.md` (VST3 directive + full DAW finishing directive) |
 | Branch | `feature/cashout-studio-2.1` |
-| HEAD when this was written | `c1a8bf9` (tree clean) |
+| HEAD when this was written | `ab6d583` (+ uncommitted `lastProcessResult` & `native_engine.py` `build-vst3` path) |
 
 The product is Cashout Studio. LYNX-SHARE is a source donor and design
 reference only: never a runtime dependency, never the product identity.

@@ -98,6 +98,7 @@ struct SandboxShared {
     std::int32_t processCalls;
     std::int32_t changeBlocks;
     std::uint32_t lastChangeId;
+    std::int32_t lastProcessResult;
 
     // Metadata populated on Load / Probe
     char name[256];
@@ -291,6 +292,7 @@ public:
         processCalls_.store(shm_->processCalls, std::memory_order_relaxed);
         changeBlocks_.store(shm_->changeBlocks, std::memory_order_relaxed);
         lastChangeId_.store(shm_->lastChangeId, std::memory_order_relaxed);
+        lastProcessResult_.store(shm_->lastProcessResult, std::memory_order_relaxed);
     }
 
     void reset(double sampleRate, std::uint32_t maxFrames) override {
@@ -375,6 +377,7 @@ public:
     int processCalls() const override { return processCalls_.load(std::memory_order_relaxed); }
     int changeBlocks() const override { return changeBlocks_.load(std::memory_order_relaxed); }
     int lastChangeId() const override { return static_cast<int>(lastChangeId_.load(std::memory_order_relaxed)); }
+    int lastProcessResult() const override { return lastProcessResult_.load(std::memory_order_relaxed); }
 
     std::string getState() override {
         std::lock_guard<std::mutex> lock(ipcMutex_);
@@ -663,6 +666,7 @@ private:
     std::atomic<int> processCalls_{0};
     std::atomic<int> changeBlocks_{0};
     std::atomic<std::uint32_t> lastChangeId_{0};
+    std::atomic<int> lastProcessResult_{-999};
 
     mutable CtrlPending ctrlPending_[kMaxPendingParams];
     SandboxShared::ParamChange audioParams_[kMaxPendingParams]{};
@@ -840,6 +844,7 @@ int runVstSandboxWorker(const std::string& prefix, unsigned long parentPid) {
             shm->processCalls = insert->processCalls();
             shm->changeBlocks = insert->changeBlocks();
             shm->lastChangeId = static_cast<std::uint32_t>(insert->lastChangeId());
+            shm->lastProcessResult = insert->lastProcessResult();
             shm->ok = 1;
         } else if (op == SandboxOp::Reset) {
             insert->reset(shm->sampleRate, shm->maxFrames);
