@@ -34,6 +34,10 @@ watchEffect(() => {
 
 onMounted(async () => {
   await edition.load()
+  // Core is optimized for low-spec PCs (8 GB RAM / integrated GPU).
+  if (edition.edition === 'core') {
+    document.documentElement.dataset.lowSpec = 'true'
+  }
   // Core has no AI engine to poll, and the orchestrator endpoints are not
   // even mounted there - polling them would only fill the log with 404s.
   if (edition.has('ai_generation')) orchestrator.startPolling()

@@ -52,9 +52,9 @@ LABELS = {
 }
 
 DESCRIPTIONS = {
-    CORE: "The complete DAW and multiplayer. No AI runtime is installed.",
-    PRODUCER: "The DAW, multiplayer, stem separation and Treblo.",
-    COMPLETE: "Everything: the DAW, multiplayer, all existing AI tools and Treblo.",
+    CORE: "The complete DAW and built-in multiplayer, optimized for low-spec PCs. No AI runtime is installed.",
+    PRODUCER: "The DAW, multiplayer, UVR 5 ensemble stem separation, and built-in Treblo (API key).",
+    COMPLETE: "Everything: the DAW, multiplayer, all existing AI tools, UVR 5 ensemble stems, and Treblo.",
 }
 
 

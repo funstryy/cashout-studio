@@ -233,6 +233,9 @@ export const useCollabStore = defineStore('collab', {
 
 let socket: WebSocket | null = null
 let sendTimer: ReturnType<typeof setTimeout> | null = null
+let heartbeatTimer: ReturnType<typeof setInterval> | null = null
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+let reconnectAttempts = 0
 let stopWatching: (() => void) | null = null
 let lastCursorAt = 0
 /** JSON of every lane as it was last agreed with the server. */
@@ -247,6 +250,11 @@ function send(message: unknown) {
 function teardown() {
   if (sendTimer) clearTimeout(sendTimer)
   sendTimer = null
+  if (heartbeatTimer) clearInterval(heartbeatTimer)
+  heartbeatTimer = null
+  if (reconnectTimer) clearTimeout(reconnectTimer)
+  reconnectTimer = null
+  reconnectAttempts = 0
   stopWatching?.()
   stopWatching = null
   lastSent = new Map()
@@ -268,6 +276,12 @@ function openSocket(store: Store, url: string, asHost: boolean) {
   const ws = new WebSocket(url)
   socket = ws
 
+  ws.onopen = () => {
+    reconnectAttempts = 0
+    if (heartbeatTimer) clearInterval(heartbeatTimer)
+    heartbeatTimer = setInterval(() => send({ type: 'ping' }), 20_000)
+  }
+
   ws.onmessage = (event) => {
     let message: Record<string, unknown>
     try {
@@ -275,6 +289,7 @@ function openSocket(store: Store, url: string, asHost: boolean) {
     } catch {
       return
     }
+    if (message.type === 'pong') return
     handle(store, message)
   }
 
@@ -287,14 +302,22 @@ function openSocket(store: Store, url: string, asHost: boolean) {
   ws.onclose = (event) => {
     if (socket !== ws) return
     socket = null
-    store.connection = 'offline'
+    if (heartbeatTimer) clearInterval(heartbeatTimer)
+    heartbeatTimer = null
     store.peers = []
     store.cursors = {}
-    // 1000 is the host ending the session, which already said so in a
-    // message of its own. Anything else mid-session is the link dropping,
-    // and saying so beats a panel that quietly goes back to the join form.
-    // A refused handshake never reaches here with a useful code - join()
-    // establishes the reason before the socket is opened.
+    const fatal = event.code === 1000 || event.code === 4401 || event.code === 4404
+    if (!fatal && reconnectAttempts < 3 && store.role) {
+      reconnectAttempts += 1
+      store.connection = 'connecting'
+      const delayMs = 1500 * Math.pow(2, reconnectAttempts - 1)
+      reconnectTimer = setTimeout(() => {
+        if (!store.role) return
+        openSocket(store, url, asHost)
+      }, delayMs)
+      return
+    }
+    store.connection = 'offline'
     if (event.code !== 1000 && !store.error) {
       store.error = 'the connection to that studio dropped'
     }

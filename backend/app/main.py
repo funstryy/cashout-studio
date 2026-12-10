@@ -22,7 +22,11 @@ from .api.routes_users import router as users_router
 from . import collab, native_engine
 from .config import FRONTEND_DIST_DIR, VOICES_DIR
 from .edition import has_feature
-from .orchestrator.manager import manager
+
+if has_feature("ai_generation") or has_feature("separation"):
+    from .orchestrator.manager import manager
+else:
+    manager = None
 
 # Optional routers are imported only when the edition includes them. The
 # edition decides availability; none of these modules is modified, and a
@@ -65,7 +69,8 @@ async def lifespan(app: FastAPI):
     native_engine.engine.stop()
     # Every engine, not just the selected one: both can be up at once now,
     # and anything left behind keeps holding VRAM or CPU after we exit.
-    await manager.stop_all()
+    if manager is not None:
+        await manager.stop_all()
 
 
 app = FastAPI(title="Cashout Studio", lifespan=lifespan)

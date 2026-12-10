@@ -503,3 +503,11 @@ body {
   font-size: 13px;
   line-height: 1.45;
 }
+
+[data-low-spec="true"] *,
+[data-low-spec="true"] *::before,
+[data-low-spec="true"] *::after {
+  transition-duration: 0ms !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}

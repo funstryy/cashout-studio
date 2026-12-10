@@ -133,10 +133,17 @@ def _show_window(url: str) -> bool:
     # did not ask to open; in a desktop app the user launched deliberately,
     # it only breaks the splash. Set before importing webview so the runtime
     # picks it up when it creates the environment.
-    os.environ.setdefault(
-        "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-        "--autoplay-policy=no-user-gesture-required",
-    )
+    from app.edition import CORE, current_edition
+
+    browser_args = "--autoplay-policy=no-user-gesture-required"
+    if current_edition() == CORE:
+        # Low-spec WebView2 flags for 8 GB RAM / dual-core / 128 MB iGPU machines.
+        browser_args += (
+            " --renderer-process-limit=2"
+            " --js-flags=--max-old-space-size=512"
+            " --disable-background-timer-throttling"
+        )
+    os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", browser_args)
 
     try:
         import webview
