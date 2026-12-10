@@ -1209,6 +1209,9 @@ std::string Engine::handle(const std::string& line) {
         w.openObject()
             .field("ok", true)
             .field("name", inserts_.back()->name())
+            .field("sandboxed", inserts_.back()->isSandboxed())
+            .field("alive", !inserts_.back()->isDead())
+            .field("workerPid", static_cast<long long>(inserts_.back()->workerPid()))
             .field("parameters", static_cast<long long>(inserts_.back()->parameterCount()))
             .field("controllerParameters", static_cast<long long>(inserts_.back()->controllerParameterCount()))
             .field("componentParameters", static_cast<long long>(inserts_.back()->componentParameterCount()))
@@ -1341,6 +1344,10 @@ std::string Engine::handle(const std::string& line) {
         json::Writer w;
         w.openObject()
             .field("ok", true)
+            .field("sandboxed", vst->isSandboxed())
+            .field("alive", !vst->isDead())
+            .field("workerPid", static_cast<long long>(vst->workerPid()))
+            .field("crashError", vst->crashError())
             .field("count", static_cast<long long>(vst->controllerParameterCount()))
             .field("before", before)
             .field("after", after)
@@ -1350,6 +1357,25 @@ std::string Engine::handle(const std::string& line) {
             .field("vtableModule", vst->vtableModule())
             .field("slot0", vst->vtableEntry(0))
             .field("slot8", vst->vtableEntry(8))
+            .closeObject();
+        return w.str();
+    }
+
+    if (cmd == "insertCrashTest") {
+        // Test-only command: crashes the out-of-process plugin worker to
+        // verify the engine detects the death and keeps running.
+        const int track = static_cast<int>(integer("track", 0));
+        const int slot = static_cast<int>(integer("slot", 0));
+        auto it = vstSlots_.find({track, slot});
+        if (it == vstSlots_.end()) return reply(false, "no VST3 insert in that slot");
+        VstInsert* vst = it->second;
+        vst->crashForTest();
+        json::Writer w;
+        w.openObject()
+            .field("ok", true)
+            .field("sandboxed", vst->isSandboxed())
+            .field("alive", !vst->isDead())
+            .field("crashError", vst->crashError())
             .closeObject();
         return w.str();
     }
@@ -1443,6 +1469,14 @@ int serve(int port) {
 }  // namespace cashout
 
 int main(int argc, char** argv) {
+#if CASHOUT_ENGINE_VST3
+    if (argc >= 4 && std::string(argv[1]) == "--vst-worker") {
+        const std::string prefix = argv[2];
+        const unsigned long parentPid = std::strtoul(argv[3], nullptr, 10);
+        return cashout::runVstSandboxWorker(prefix, parentPid);
+    }
+#endif
+
     // Before anything else touches COM. Plugin DLLs are loaded on this
     // thread and expect an apartment that already exists; the standalone
     // host learned that the hard way when Serum faulted on a thread that

@@ -157,7 +157,59 @@ LoggingHost* loggingHost () {
 
 namespace cashout {
 
-struct VstInsert::Impl {
+class InProcessVstInsert final : public VstInsert {
+public:
+    InProcessVstInsert();
+    ~InProcessVstInsert() override;
+
+    static std::unique_ptr<VstInsert> load(const std::string& path, double sampleRate,
+                                           std::uint32_t maxFrames, std::string& error);
+
+    void process(float* const* channels, int channelCount, std::uint32_t frames) override;
+    void reset(double sampleRate, std::uint32_t maxFrames) override;
+    const char* name() const override;
+
+    void setParameter(int index, float value) override;
+    void setParameterAt(int index, float value, int sampleOffset) override;
+    void noteOn(int channel, int key, float velocity) override;
+    void noteOff(int channel, int key) override;
+    void noteOnAt(int channel, int key, float velocity, int sampleOffset, int lengthFrames) override;
+    void controlChange(int channel, int controller, float value) override;
+    void noteExpression(int channel, int key, int typeId, double value, int sampleOffset) override;
+
+    int parameterCount() const override;
+    int controllerParameterCount() const override;
+    int componentStateResult() const override;
+    int unitCount() const override;
+    int programListCount() const override;
+    int componentParameterCount() const override;
+    int hostRequests() const override;
+    int hostCreated() const override;
+    std::string hostRequestCid() const override;
+    int processCalls() const override;
+    int changeBlocks() const override;
+    int lastChangeId() const override;
+    std::string getState() override;
+    bool setState(const std::string& hex) override;
+    int expressionCount() const override;
+    bool expressionInfo(int index, int& typeId, std::string& title, double& minimum,
+                        double& maximum, double& defaultValue) const override;
+    std::uint32_t parameterId(int index) const override;
+    std::string parameterName(int index) const override;
+    float parameterValue(int index) const override;
+    int latencySamples() const override;
+    void setParameter(std::uint32_t id, double normalised) override;
+    void setParameterAt(std::uint32_t id, double normalised, int sampleOffset) override;
+    double parameterValueById(std::uint32_t id) const override;
+    std::string vtableModule() const override;
+    std::string vtableEntry(int index) const override;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+struct InProcessVstInsert::Impl {
     VST3::Hosting::Module::Ptr module;
     IPtr<PlugProvider> provider;
     IPtr<IComponent> component;
@@ -354,7 +406,7 @@ struct VstInsert::Impl {
     }
 };
 
-void VstInsert::Impl::collectNoteEvents(std::uint32_t frames) {
+void InProcessVstInsert::Impl::collectNoteEvents(std::uint32_t frames) {
     if (frames == 0) return;
 
     struct Queued {
@@ -510,13 +562,13 @@ std::uint32_t readSize(const std::vector<unsigned char>& data, std::size_t at) {
 
 } // namespace
 
-VstInsert::VstInsert() : impl_(std::make_unique<Impl>()) {}
+InProcessVstInsert::InProcessVstInsert() : impl_(std::make_unique<Impl>()) {}
 
-VstInsert::~VstInsert() {
+InProcessVstInsert::~InProcessVstInsert() {
     if (impl_) impl_->deactivate();
 }
 
-std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampleRate,
+std::unique_ptr<VstInsert> InProcessVstInsert::load(const std::string& path, double sampleRate,
                                            std::uint32_t maxFrames, std::string& error) {
     // A COM apartment on this thread before the plugin's DLL is loaded, not
     // after. Serum 2 loads and reports itself perfectly either way and then
@@ -524,7 +576,7 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
     // on that once already, in the standalone host.
     OleInitialize(nullptr);
 
-    std::unique_ptr<VstInsert> insert(new VstInsert());
+    std::unique_ptr<InProcessVstInsert> insert(new InProcessVstInsert());
     auto& impl = *insert->impl_;
     impl.sampleRate = sampleRate > 0 ? sampleRate : 48000.0;
     impl.maxFrames = (std::max)(maxFrames, 64u);
@@ -628,7 +680,7 @@ std::unique_ptr<VstInsert> VstInsert::load(const std::string& path, double sampl
     return nullptr;
 }
 
-void VstInsert::reset(double sampleRate, std::uint32_t maxFrames) {
+void InProcessVstInsert::reset(double sampleRate, std::uint32_t maxFrames) {
     auto& impl = *impl_;
     if (impl.sampleRate == sampleRate && impl.maxFrames == maxFrames) return;
     impl.deactivate();
@@ -639,17 +691,17 @@ void VstInsert::reset(double sampleRate, std::uint32_t maxFrames) {
     impl.activate(error);
 }
 
-const char* VstInsert::name() const { return impl_->name.c_str(); }
+const char* InProcessVstInsert::name() const { return impl_->name.c_str(); }
 
-int VstInsert::latencySamples() const {
+int InProcessVstInsert::latencySamples() const {
     return impl_->processor ? static_cast<int>(impl_->processor->getLatencySamples()) : 0;
 }
 
-void VstInsert::setParameter(std::uint32_t id, double normalised) {
+void InProcessVstInsert::setParameter(std::uint32_t id, double normalised) {
     setParameterAt(id, normalised, 0);
 }
 
-void VstInsert::setParameterAt(std::uint32_t id, double normalised, int sampleOffset) {
+void InProcessVstInsert::setParameterAt(std::uint32_t id, double normalised, int sampleOffset) {
     auto& impl = *impl_;
     // First free slot wins. Dropping a move when 64 are already queued for
     // one block is the right failure: the next block takes it, and a human
@@ -671,18 +723,18 @@ void VstInsert::setParameterAt(std::uint32_t id, double normalised, int sampleOf
     }
 }
 
-void VstInsert::setParameter(int index, float value) {
+void InProcessVstInsert::setParameter(int index, float value) {
     setParameterAt(index, value, 0);
 }
 
-void VstInsert::setParameterAt(int index, float value, int sampleOffset) {
+void InProcessVstInsert::setParameterAt(int index, float value, int sampleOffset) {
     auto& impl = *impl_;
     if (index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return;
     setParameterAt(static_cast<std::uint32_t>(impl.parameterIds[static_cast<std::size_t>(index)]),
                    static_cast<double>(value), sampleOffset);
 }
 
-void VstInsert::noteOn(int channel, int key, float velocity) {
+void InProcessVstInsert::noteOn(int channel, int key, float velocity) {
     auto& impl = *impl_;
     const int noteId = impl.allocNoteId();
     Event event{};
@@ -700,7 +752,7 @@ void VstInsert::noteOn(int channel, int key, float velocity) {
     }
 }
 
-void VstInsert::noteOff(int channel, int key) {
+void InProcessVstInsert::noteOff(int channel, int key) {
     auto& impl = *impl_;
     int noteId = -1;
     for (int i = 0; i < impl.soundingCount; ++i) {
@@ -722,14 +774,14 @@ void VstInsert::noteOff(int channel, int key) {
     impl.inputEvents.addEvent(event);
 }
 
-void VstInsert::noteOnAt(int channel, int key, float velocity, int sampleOffset, int lengthFrames) {
+void InProcessVstInsert::noteOnAt(int channel, int key, float velocity, int sampleOffset, int lengthFrames) {
     auto& impl = *impl_;
     if (impl.pendingCount >= Impl::kMaxNoteEvents) return;
     impl.pendingNotes[impl.pendingCount++] =
         {channel, key, sampleOffset, lengthFrames, impl.allocNoteId(), velocity};
 }
 
-void VstInsert::controlChange(int channel, int controller, float value) {
+void InProcessVstInsert::controlChange(int channel, int controller, float value) {
     auto& impl = *impl_;
     if (!impl.midiMapping) return;
     ParamID id = 0;
@@ -742,12 +794,12 @@ void VstInsert::controlChange(int channel, int controller, float value) {
     setParameter(static_cast<std::uint32_t>(id), static_cast<double>(value));
 }
 
-int VstInsert::expressionCount() const {
+int InProcessVstInsert::expressionCount() const {
     auto& impl = *impl_;
     return impl.noteExpressions ? impl.noteExpressions->getNoteExpressionCount(0, 0) : -1;
 }
 
-bool VstInsert::expressionInfo(int index, int& typeId, std::string& title, double& minimum,
+bool InProcessVstInsert::expressionInfo(int index, int& typeId, std::string& title, double& minimum,
                                double& maximum, double& defaultValue) const {
     auto& impl = *impl_;
     if (!impl.noteExpressions) return false;
@@ -765,7 +817,7 @@ bool VstInsert::expressionInfo(int index, int& typeId, std::string& title, doubl
     return true;
 }
 
-void VstInsert::noteExpression(int channel, int key, int typeId, double value, int sampleOffset) {
+void InProcessVstInsert::noteExpression(int channel, int key, int typeId, double value, int sampleOffset) {
     auto& impl = *impl_;
     // The product model stores one value per note, not a type: -1 means the
     // plugin's first supported expression (cached at load, not queried here).
@@ -785,21 +837,21 @@ void VstInsert::noteExpression(int channel, int key, int typeId, double value, i
     }
 }
 
-int VstInsert::parameterCount() const {
+int InProcessVstInsert::parameterCount() const {
     return static_cast<int>(impl_->parameterIds.size());
 }
 
-int VstInsert::controllerParameterCount() const {
+int InProcessVstInsert::controllerParameterCount() const {
     auto& impl = *impl_;
     return impl.controller ? static_cast<int>(impl.controller->getParameterCount()) : -1;
 }
 
-double VstInsert::parameterValueById(std::uint32_t id) const {
+double InProcessVstInsert::parameterValueById(std::uint32_t id) const {
     auto& impl = *impl_;
     return impl.controller ? impl.controller->getParamNormalized(static_cast<ParamID>(id)) : -1.0;
 }
 
-std::string VstInsert::vtableModule() const {
+std::string InProcessVstInsert::vtableModule() const {
 #if defined(_WIN32)
     auto& impl = *impl_;
     if (!impl.controller) return {};
@@ -821,7 +873,7 @@ std::string VstInsert::vtableModule() const {
 #endif
 }
 
-std::string VstInsert::vtableEntry(int index) const {
+std::string InProcessVstInsert::vtableEntry(int index) const {
 #if defined(_WIN32)
     auto& impl = *impl_;
     if (!impl.controller || index < 0) return {};
@@ -848,44 +900,44 @@ std::string VstInsert::vtableEntry(int index) const {
 #endif
 }
 
-int VstInsert::componentStateResult() const {
+int InProcessVstInsert::componentStateResult() const {
     return impl_->componentStateResult;
 }
 
-int VstInsert::hostRequests() const { return impl_->hostRequests; }
-int VstInsert::hostCreated() const { return impl_->hostCreated; }
-std::string VstInsert::hostRequestCid() const { return impl_->hostRequestCid; }
-int VstInsert::processCalls() const { return impl_->processCalls.load(); }
-int VstInsert::changeBlocks() const { return impl_->changeBlocks.load(); }
-int VstInsert::lastChangeId() const { return static_cast<int>(impl_->lastChangeId.load()); }
+int InProcessVstInsert::hostRequests() const { return impl_->hostRequests; }
+int InProcessVstInsert::hostCreated() const { return impl_->hostCreated; }
+std::string InProcessVstInsert::hostRequestCid() const { return impl_->hostRequestCid; }
+int InProcessVstInsert::processCalls() const { return impl_->processCalls.load(); }
+int InProcessVstInsert::changeBlocks() const { return impl_->changeBlocks.load(); }
+int InProcessVstInsert::lastChangeId() const { return static_cast<int>(impl_->lastChangeId.load()); }
 
-int VstInsert::unitCount() const {
+int InProcessVstInsert::unitCount() const {
     auto& impl = *impl_;
     FUnknownPtr<IUnitInfo> units(impl.controller);
     if (!units) return -1;
     return static_cast<int>(units->getUnitCount());
 }
 
-int VstInsert::programListCount() const {
+int InProcessVstInsert::programListCount() const {
     auto& impl = *impl_;
     FUnknownPtr<IUnitInfo> units(impl.controller);
     if (!units) return -1;
     return static_cast<int>(units->getProgramListCount());
 }
 
-int VstInsert::componentParameterCount() const {    auto& impl = *impl_;
+int InProcessVstInsert::componentParameterCount() const {    auto& impl = *impl_;
     if (!impl.component) return -1;
     FUnknownPtr<IEditController> fromComponent(impl.component);
     return fromComponent ? static_cast<int>(fromComponent->getParameterCount()) : -1;
 }
 
-std::uint32_t VstInsert::parameterId(int index) const {
+std::uint32_t InProcessVstInsert::parameterId(int index) const {
     auto& impl = *impl_;
     if (index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return 0;
     return static_cast<std::uint32_t>(impl.parameterIds[static_cast<std::size_t>(index)]);
 }
 
-std::string VstInsert::parameterName(int index) const {
+std::string InProcessVstInsert::parameterName(int index) const {
     auto& impl = *impl_;
     if (!impl.controller || index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return {};
     const ParamID wanted = impl.parameterIds[static_cast<std::size_t>(index)];
@@ -917,13 +969,13 @@ std::string VstInsert::parameterName(int index) const {
     return {};
 }
 
-float VstInsert::parameterValue(int index) const {
+float InProcessVstInsert::parameterValue(int index) const {
     auto& impl = *impl_;
     if (!impl.controller || index < 0 || static_cast<std::size_t>(index) >= impl.parameterIds.size()) return 0.0f;
     return static_cast<float>(impl.controller->getParamNormalized(impl.parameterIds[static_cast<std::size_t>(index)]));
 }
 
-std::string VstInsert::getState() {
+std::string InProcessVstInsert::getState() {
     auto& impl = *impl_;
     // Either half may refuse: a single-component plugin often answers one of
     // the two getState calls with kNotImplemented. Whatever exists is saved.
@@ -943,7 +995,7 @@ std::string VstInsert::getState() {
     return toHex(blob.data(), blob.size());
 }
 
-bool VstInsert::setState(const std::string& hex) {
+bool InProcessVstInsert::setState(const std::string& hex) {
     auto& impl = *impl_;
     std::vector<unsigned char> bytes;
     if (!fromHex(hex, bytes) || bytes.size() < 8) return false;
@@ -978,7 +1030,7 @@ bool VstInsert::setState(const std::string& hex) {
     return applied;
 }
 
-void VstInsert::process(float* const* channels, int channelCount, std::uint32_t frames) {    auto& impl = *impl_;
+void InProcessVstInsert::process(float* const* channels, int channelCount, std::uint32_t frames) {    auto& impl = *impl_;
     if (!impl.active || impl.processor == nullptr) return;
     impl.processCalls.fetch_add(1, std::memory_order_relaxed);
     if (frames > impl.maxFrames) frames = impl.maxFrames;
@@ -1035,6 +1087,11 @@ void VstInsert::process(float* const* channels, int channelCount, std::uint32_t 
 
     impl.context.projectTimeSamples += static_cast<TSamples>(frames);
     impl.context.continousTimeSamples += static_cast<TSamples>(frames);
+}
+
+std::unique_ptr<VstInsert> VstInsert::loadInProcess(const std::string& path, double sampleRate,
+                                                    std::uint32_t maxFrames, std::string& error) {
+    return InProcessVstInsert::load(path, sampleRate, maxFrames, error);
 }
 
 }  // namespace cashout

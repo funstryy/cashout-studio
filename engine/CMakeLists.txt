@@ -122,6 +122,7 @@ if(CASHOUT_ENGINE_VST3)
 
     target_sources(cashout_engine PRIVATE
         src/vst_insert.cpp
+        src/vst_sandbox.cpp
         # module_win32.cpp is the platform half of Module::create and is not
         # part of sdk_hosting; without it the link fails on an unresolved
         # Module::create.
