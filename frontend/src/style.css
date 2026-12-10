@@ -26,34 +26,34 @@
  * it would just read as "the app".
  */
 @theme {
-  /* High-contrast neutral studio elevation scale + Cashout Aqua accent */
-  --color-bg: #0e0f12;
-  --color-panel: #15161a;
-  --color-panel-2: #1b1d22;
-  --color-panel-3: #23262c;
-  --color-border: #2a2d34;
-  --color-border-strong: #3b3f48;
+  /* Gunmetal-slate desktop DAW surfaces (FL Studio / hardware console inspired) */
+  --color-bg: #1c2024;
+  --color-panel: #272c32;
+  --color-panel-2: #30363d;
+  --color-panel-3: #3a4149;
+  --color-border: #171a1e;
+  --color-border-strong: #49515b;
 
-  --color-text: #eceef2;
-  --color-text-dim: #a1a6b0;
-  --color-text-faint: #767b85;
+  --color-text: #e6e9ed;
+  --color-text-dim: #a4acb6;
+  --color-text-faint: #757e89;
 
-  --color-accent1: #24e1c0;
-  --color-accent2: #6ea8fe;
+  --color-accent1: #76e042;
+  --color-accent2: #4ea8de;
 
-  --color-meter-low: #3ddc84;
+  --color-meter-low: #76e042;
   --color-meter-mid: #f5c542;
   --color-meter-clip: #ff3b3f;
 
   --color-status-queued: #f5b942;
-  --color-status-running: #6ea8fe;
-  --color-status-done: #3ddc84;
+  --color-status-running: #4ea8de;
+  --color-status-done: #76e042;
   --color-status-failed: #e5383b;
   --color-status-cancelled: #64748b;
 
-  --color-wave-low: #1d7f9c;
+  --color-wave-low: #3a7ca5;
   --color-wave-mid: #6ea8fe;
-  --color-wave-hot: #24e1c0;
+  --color-wave-hot: #76e042;
 }
 
 html {

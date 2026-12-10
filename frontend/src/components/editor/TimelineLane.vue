@@ -140,25 +140,24 @@ function cycleColor(): void {
 </script>
 
 <template>
-  <div class="group/lane flex flex-row-reverse border-b border-border/70">
-    <!-- Ableton-style RIGHT-side Track Header -->
-    <div class="relative flex h-[74px] w-60 shrink-0 flex-col justify-center gap-1 border-l border-border bg-panel-2/85 pl-2.5 pr-3 transition-colors group-hover/lane:bg-panel-3/60">
-      <!-- Right-edge track colour bar (click to cycle) -->
+  <div class="group/lane flex border-b border-border/70">
+    <!-- FL-style LEFT-side Track Header -->
+    <div class="relative flex h-[74px] w-56 shrink-0 flex-col justify-center gap-1 border-r border-border bg-panel-2/90 pl-2.5 pr-2 transition-colors group-hover/lane:bg-panel-3/70">
+      <!-- Left-edge track colour bar (click to cycle) -->
       <button
         type="button"
-        class="absolute bottom-1 right-0.5 top-1 w-1 rounded-full transition-transform hover:scale-x-125"
+        class="absolute bottom-0.5 left-0 top-0.5 w-1 transition-transform hover:scale-x-125"
         :style="{ background: laneColor }"
         :title="t('timeline.trackColor')"
         @click="cycleColor"
       ></button>
 
       <div class="flex items-center gap-1">
-        <!-- Ableton-style numbered Track Activator (amber/aqua when active, dim when muted) -->
         <DawButton
           size="xs"
           class="h-4 min-w-[20px] px-1 font-bold tabular-nums"
           :active="!muted"
-          accent="#f5b942"
+          accent="#76e042"
           :title="t('channelStrip.muteTitle')"
           @click="muted = !muted"
         >{{ index != null ? index + 1 : '•' }}</DawButton>
@@ -217,7 +216,6 @@ function cycleColor(): void {
       </div>
 
       <div class="flex items-center gap-1.5">
-        <!-- Continuous channel level meter -->
         <div class="meter-well h-[5px] min-w-0 flex-1">
           <div
             class="meter-fill transition-all duration-75 ease-out"
@@ -233,7 +231,7 @@ function cycleColor(): void {
       <!-- Track overflow popover -->
       <div
         v-if="menuOpen"
-        class="absolute right-1 top-[72px] z-30 max-h-[60vh] w-64 space-y-1.5 overflow-y-auto rounded-lg border border-border-strong bg-panel p-2 shadow-2xl"
+        class="absolute left-1 top-[72px] z-30 max-h-[60vh] w-64 space-y-1.5 overflow-y-auto border border-border-strong bg-panel p-2 shadow-2xl"
       >
         <ChannelStrip
           :model-value="lane.settings"

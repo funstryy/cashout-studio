@@ -1311,9 +1311,9 @@ const dockHeight = ref(readDockHeight())
 function readDockHeight(): number {
   try {
     const saved = Number(localStorage.getItem(DOCK_HEIGHT_KEY))
-    return Number.isFinite(saved) && saved >= 120 ? saved : 280
+    return Number.isFinite(saved) && saved >= 120 ? saved : 340
   } catch {
-    return 280
+    return 340
   }
 }
 
@@ -1656,19 +1656,19 @@ onBeforeRouteLeave((_to, _from, next) => {
       <DawNotice v-if="store.error" tone="error" dismissible @dismiss="store.error = null">{{ store.error }}</DawNotice>
     </header>
 
-    <div class="flex min-h-0 flex-1 gap-1 bg-bg p-1">
+    <div class="flex min-h-0 flex-1 bg-bg">
 
-      <!-- Browser. Ableton-style 2-column left pane. -->
+      <!-- Browser: flush desktop panel -->
       <aside
         v-if="browserOpen"
-        class="hidden w-72 shrink-0 flex-col overflow-hidden rounded-md border border-border bg-panel md:flex"
+        class="hidden w-64 shrink-0 flex-col overflow-hidden border-r border-border bg-panel md:flex"
       >
         <FileBrowser @pick="onBrowserPick" />
       </aside>
 
-      <main class="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
+      <main class="flex min-w-0 flex-1 flex-col overflow-hidden">
         <!-- Arrangement pane (hidden when Mixer/Rack is maximized) -->
-        <div v-show="!dockMaximized || !dockTab" class="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-panel">
+        <div v-show="!dockMaximized || !dockTab" class="min-h-0 flex-1 overflow-hidden bg-panel">
           <template v-if="!store.loading && !loadingAudio">
           <!-- Loop range and zoom live with the playlist they act on, not on the
                transport: they are per-view settings, not per-song ones. -->
@@ -1714,17 +1714,17 @@ onBeforeRouteLeave((_to, _from, next) => {
 
           <div class="relative overflow-x-auto bg-bg/60" @wheel="onTimelineWheel">
             <div class="relative">
-              <!-- Full-height arrangement playhead across all tracks (timeline starts at x=0 on left) -->
+              <!-- Full-height arrangement playhead across all tracks -->
               <div
                 class="pointer-events-none absolute bottom-0 top-7 z-20 w-px bg-status-failed/85 shadow-[0_0_6px_rgba(229,56,59,0.55)]"
-                :style="{ left: (store.playheadSec * store.project.pxPerSecond) + 'px' }"
+                :style="{ left: (224 + store.playheadSec * store.project.pxPerSecond) + 'px' }"
               ></div>
 
-              <!-- Arrangement time ruler (timeline on left, track headers on RIGHT like Ableton Live) -->
-              <div class="flex flex-row-reverse border-b border-border bg-panel-2">
-                <div class="flex w-60 shrink-0 items-center justify-between border-l border-border px-2.5 text-[9px] font-semibold uppercase tracking-wider text-text-faint">
-                  <span>Track</span>
-                  <span>Activ / S / FX</span>
+              <!-- Arrangement time ruler (left track headers + timeline) -->
+              <div class="flex border-b border-border bg-panel-2">
+                <div class="flex w-56 shrink-0 items-center justify-between border-r border-border px-2.5 text-[9px] font-semibold uppercase tracking-wider text-text-faint">
+                  <span>Tracks</span>
+                  <span>Time</span>
                 </div>
                 <div
                   class="relative h-7 flex-1 cursor-pointer"
@@ -1836,7 +1836,7 @@ onBeforeRouteLeave((_to, _from, next) => {
              dock's tabs and there is no second row of them down here. -->
         <section
           v-if="dockTab && !store.loading && !loadingAudio"
-          class="flex shrink-0 flex-col overflow-hidden rounded-md border border-border bg-panel"
+          class="flex shrink-0 flex-col overflow-hidden border-t border-border bg-panel"
           :class="dockMaximized ? 'min-h-0 flex-1' : ''"
           :style="dockMaximized ? undefined : { height: dockHeight + 'px' }"
         >
@@ -1884,6 +1884,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                 @update-master="store.updateMasterSettings($event)"
                 @update-inserts="onMixerInserts"
                 @sidechain="onMixerSidechain"
+                @add-track="onAddLaneClick"
                 @open-plugins="(p) => { pluginLaneIndex = p.laneIndex; pluginPreselect = p.pluginPath ?? null }"
               />
             </PanelFrame>
