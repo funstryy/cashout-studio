@@ -32,22 +32,22 @@ OUT = HERE / ("hero-ru.png" if LANG == "ru" else "hero.png")
 
 COPY = {
     "en": {
-        "pill": "ALL-IN-ONE AI DAW",
-        "head": ("Your ideas.", "Real tracks.", "Cashout Studio."),
+        "pill": "CASHOUT STUDIO V2 · PRO DAW + LOCAL AI",
+        "head": ("Your ideas.", "Real tracks.", "Cashout Studio V2."),
         "sub": [
             "A complete digital audio workstation with a native C++",
-            "audio engine, and AI that runs on your own graphics card.",
-            "Record, edit, mix, separate and master. No account, no",
-            "uploads, nothing to cancel.",
+            "audio engine, FL-style console mixer, built-in multiplayer,",
+            "and optional local AI (Core, Producer, or Complete).",
+            "No account, no uploads, nothing to cancel.",
         ],
-        "cta": "Start Creating",
-        "tags": ("Local", "Private", "Yours"),
+        "cta": "Download V2",
+        "tags": ("Core · 32 MB", "Producer · UVR5", "Complete · Full AI"),
         "features": [
             ("wave", "NATIVE ENGINE", ["C++ on a real-time thread.", "2.67 ms, zero dropouts."]),
-            ("daw", "FULL DAW", ["Arrange, mix, VST3 plugins,", "record and export."]),
-            ("brain", "AI CO-PRODUCER", ["Hears your mix and shows", "the measurement behind it."]),
-            ("cut", "SEPARATION", ["Split a song into stems", "on your own GPU."]),
-            ("lock", "RUNS LOCALLY", ["No account, no upload,", "no subscription."]),
+            ("daw", "FL-STYLE MIXER", ["10 FX slots, live EQ curve,", "VST3 plugins & recording."]),
+            ("brain", "MULTIPLAYER", ["Built-in LAN / Radmin", "live co-op sessions."]),
+            ("cut", "UVR5 ENSEMBLE", ["Multi-model stem splitting", "+ built-in Treblo."]),
+            ("lock", "3 EDITIONS", ["Core (low-spec PC ready),", "Producer, or Complete."]),
         ],
     },
     "ru": {

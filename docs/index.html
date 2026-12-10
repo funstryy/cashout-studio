@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cashout Studio V2 — Pro Desktop DAW, Multiplayer &amp; Local AI</title>
+  <meta name="description" content="Cashout Studio V2: native C++ DAW, FL-style 10-slot mixer, built-in multiplayer, UVR5 ensemble stem splitting, Treblo, and local AI. Three editions: Core, Producer, and Complete." />
+  <style>
+    :root {
+      --bg: #0e1014;
+      --panel: #181c21;
+      --panel-2: #22272e;
+      --border: #2e343d;
+      --text: #eef1f5;
+      --dim: #9aa4b2;
+      --aqua: #24e1c0;
+      --green: #76e042;
+      --blue: #4ea8de;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    a { color: var(--aqua); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(14, 16, 20, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 60px; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--text); }
+    .brand-badge {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(36, 225, 192, 0.14); color: var(--aqua); border: 1px solid rgba(36, 225, 192, 0.35);
+    }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 14px; color: var(--dim); }
+    .nav-links a { color: var(--dim); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 18px; border-radius: 6px; font-size: 14px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    }
+    .btn:hover { border-color: var(--aqua); text-decoration: none; }
+    .btn-primary { background: var(--aqua); color: #091311; border-color: var(--aqua); }
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    .hero { padding: 56px 0 40px; text-align: center; }
+    .hero h1 { font-size: clamp(32px, 5vw, 54px); line-height: 1.08; margin: 12px 0; }
+    .hero p { max-width: 720px; margin: 0 auto 24px; color: var(--dim); font-size: 17px; }
+    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 32px; }
+    .hero-img {
+      width: 100%; border-radius: 10px; border: 1px solid var(--border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    section { padding: 48px 0; border-top: 1px solid var(--border); }
+    h2 { font-size: 26px; margin: 0 0 8px; }
+    .sub { color: var(--dim); margin: 0 0 28px; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 22px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .card.featured { border-color: rgba(36, 225, 192, 0.5); background: linear-gradient(180deg, #1b2226 0%, var(--panel) 100%); }
+    .tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--aqua); }
+    .card h3 { margin: 0; font-size: 20px; }
+    .card ul { margin: 0; padding-left: 18px; color: var(--dim); font-size: 14px; }
+    .card li { margin-bottom: 6px; }
+
+    .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+    .shot {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+    }
+    .shot img { width: 100%; display: block; border-bottom: 1px solid var(--border); }
+    .shot figcaption { padding: 12px 14px; font-size: 13px; color: var(--dim); }
+    .shot strong { color: var(--text); display: block; margin-bottom: 2px; font-size: 14px; }
+
+    footer { padding: 32px 0; border-top: 1px solid var(--border); color: var(--dim); font-size: 13px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="https://github.com/funstryy/cashout-studio">
+        <span>CASHOUT STUDIO</span>
+        <span class="brand-badge">V2</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#editions">Editions</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="https://github.com/funstryy/cashout-studio#readme">README</a>
+        <a class="btn btn-primary" href="https://github.com/funstryy/cashout-studio/releases">Download V2</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <span class="brand-badge">CASHOUT STUDIO V2 · NATIVE DESKTOP DAW</span>
+      <h1>Your ideas. Real tracks.<br />Cashout Studio V2.</h1>
+      <p>
+        A native Windows desktop DAW built on a real-time C++ audio engine, an FL-style 10-slot console mixer,
+        built-in LAN/Radmin multiplayer, UVR 5 ensemble stem splitting, Treblo, and optional local AI.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/funstryy/cashout-studio/releases">Get Cashout Studio V2</a>
+        <a class="btn" href="https://github.com/funstryy/cashout-studio">View on GitHub</a>
+      </div>
+      <img class="hero-img" src="hero.png" alt="Cashout Studio V2 Hero" />
+    </div>
+
+    <section id="editions">
+      <h2>Choose Your Edition</h2>
+      <p class="sub">One codebase, three tailored installers — from a 32 MB lightweight DAW to the full local AI studio.</p>
+      <div class="grid-3">
+        <div class="card">
+          <span class="tag">Core Edition · 32.6 MB</span>
+          <h3>DAW + Multiplayer</h3>
+          <ul>
+            <li>Full multitrack Playlist, Channel Rack, Piano Roll &amp; VST3 host</li>
+            <li>FL-style Mixer with 10 FX slots, live EQ curve, Compressor &amp; Reverb</li>
+            <li>Built-in LAN / Radmin multiplayer with auto-reconnect</li>
+            <li>Low-Spec PC Mode (tested for 8 GB RAM, i3-7100U, 128 MB iGPU)</li>
+          </ul>
+        </div>
+        <div class="card featured">
+          <span class="tag">Producer Edition</span>
+          <h3>DAW + UVR5 Ensemble + Treblo</h3>
+          <ul>
+            <li>Everything in Core</li>
+            <li>UVR 5 Ensemble multi-model stem separation (BS-RoFormer, Mel-Band, HTDemucs)</li>
+            <li>Built-in Treblo integration via API key (no heavy local weights)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="tag">Complete Edition</span>
+          <h3>Full Local AI Studio</h3>
+          <ul>
+            <li>Everything in Producer</li>
+            <li>ACE-Step 1.5 &amp; YuE2-3B local music generation</li>
+            <li>Voice cloning &amp; re-singing (Chatterbox / Seed-VC)</li>
+            <li>LoRA training &amp; MuScriptor audio-to-MIDI transcription</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <h2>Inside Cashout Studio V2</h2>
+      <p class="sub">Real captures of the Cashout Studio V2 desktop application.</p>
+      <div class="gallery">
+        <figure class="shot">
+          <img src="screenshots/02-daw.png" alt="Cashout Studio V2 DAW Workspace" />
+          <figcaption><strong>Multitrack DAW &amp; Browser</strong>Gunmetal desktop workstation with 2-column Places/Content browser, Playlist, and live Mixer.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/09-mixer.png" alt="FL-style Console Mixer" />
+          <figcaption><strong>FL-Style Console Mixer</strong>C + Master + Insert strips, green LED toggles, 10 FX slots, live SVG EQ curve, Compressor &amp; Reverb.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/01-home.png" alt="Cashout Studio V2 Home" />
+          <figcaption><strong>Studio Hub</strong>Quick access to projects, DAW, beat sequencer, stem separation, and AI tools.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/08-separator.png" alt="UVR5 Ensemble Separation Lab" />
+          <figcaption><strong>UVR 5 Ensemble Stem Splitter</strong>Multi-model spectral ensemble separation for vocals, drums, bass, and instrumentals.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/04-treblo.png" alt="Treblo Integration" />
+          <figcaption><strong>Built-in Treblo</strong>API-key powered accompaniment &amp; generation workflow without local GPU bottlenecks.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/05-ai-music.png" alt="ACE-Step &amp; YuE2 Generation" />
+          <figcaption><strong>Local AI Generation</strong>Generate tracks locally on your GPU and drag them straight into the DAW timeline.</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Cashout Studio V2 · Made by Cashout PT.5 ·
+      <a href="https://github.com/funstryy/cashout-studio">github.com/funstryy/cashout-studio</a> ·
+      Licensed under AGPL-3.0
+    </div>
+  </footer>
+</body>
+</html>

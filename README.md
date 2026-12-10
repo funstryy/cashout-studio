@@ -1,22 +1,21 @@
-<p align="right"><b>English</b> · <a href="README.ru.md">Русский</a></p>
+<p align="right"><b>English</b> · <a href="README.ru.md">Русский</a> · <a href="https://funstryy.github.io/cashout-studio/">Website</a></p>
 
 <p align="center">
-  <img src="frontend/public/cashout-studio-logo.svg" width="88" height="88" alt="Cashout Studio">
+  <img src="frontend/public/cashout-studio-logo.svg" width="88" height="88" alt="Cashout Studio V2">
 </p>
 
-<h1 align="center">Cashout Studio</h1>
-<p align="center"><i>Made by Cashout PT.5</i></p>
+<h1 align="center">Cashout Studio V2</h1>
+<p align="center"><i>Made by Cashout PT.5 · <a href="https://github.com/funstryy/cashout-studio">github.com/funstryy/cashout-studio</a></i></p>
 
 <p align="center">
   A complete, local music production studio: a multitrack DAW with a native
-  C++ audio engine, and AI that runs on your own graphics card. No account,
-  no uploads, nothing to cancel.
+  C++ audio engine, FL-style 10-slot console mixer, built-in LAN/Radmin multiplayer,
+  and optional local AI (UVR 5 ensemble stem splitting, Treblo, ACE-Step, YuE2, Voices).
+  No account, no forced uploads, nothing to cancel.
 </p>
 
-<p align="center">🚧 Actively in development. Expect breaking changes, bugs and rough edges. Not a stable release yet.</p>
-
 <p align="center">
-  <img alt="Status" src="https://img.shields.io/badge/status-in%20development-eab308?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-V2-24e1c0?style=flat-square">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-22c55e?style=flat-square"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0f0f14?style=flat-square">
   <img alt="Audio" src="https://img.shields.io/badge/audio-WASAPI%20%2B%20VST3-24e1c0?style=flat-square">
@@ -26,24 +25,45 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.png" alt="Cashout Studio: the DAW, the mixer and the AI tools in one window" width="960">
+  <img src="docs/hero.png" alt="Cashout Studio V2: the DAW, the FL-style mixer, multiplayer, and local AI in one desktop app" width="960">
 </p>
 
-<p align="center"><sub>Not a mockup. That is the application, captured running.</sub></p>
+<p align="center"><sub>Not a mockup. That is Cashout Studio V2, captured running.</sub></p>
 
 <p align="center">
+  <a href="#editions">3 Editions</a> ·
   <a href="#why-this-exists">Why</a> ·
   <a href="#whats-inside">What's inside</a> ·
+  <a href="#built-in-daw">DAW &amp; Mixer</a> ·
+  <a href="#separation-lab-uvr-style">UVR5 Ensemble</a> ·
   <a href="#ace-step-generation">ACE-Step</a> ·
   <a href="#yue2-and-sheetsage2-generation">YuE2</a> ·
-  <a href="#lora-training-ace-step">LoRA</a> ·
   <a href="#voices">Voices</a> ·
-  <a href="#separation-lab-uvr-style">Separation</a> ·
-  <a href="#built-in-daw">DAW</a> ·
-  <a href="#built-with">Built with</a> ·
-  <a href="#license--liability-for-generated-content">License</a> ·
   <a href="#-installation">Installation</a>
 </p>
+
+---
+
+## Editions
+
+One application, **three download editions** so you only install what your machine needs:
+
+| Edition | What it installs | Target PC |
+|---|---|---|
+| **Core** | **DAW + Built-in Multiplayer only**: Playlist, Channel Rack, Piano Roll, FL-style Mixer (10 FX slots + live EQ curve), VST3 host, native C++ engine (`32.6 MB` installer). No AI runtime. | Runs smoothly on low-spec laptops (tested target: `8 GB RAM`, `i3-7100U`, `Intel HD 620`). |
+| **Producer** | **Core + UVR 5 Ensemble Stem Splitter + Built-in Treblo** (API key). | Producers who want stem separation &amp; Treblo without 10+ GB local generation weights. |
+| **Complete** | **Everything**: Producer + all local AI tools (ACE-Step 1.5, YuE2-3B, SheetSage2, Voices, LoRA training, MuScriptor). | Full local AI + DAW workstation with a dedicated GPU. |
+
+> Looking for the original repo? Visit **[github.com/funstryy/cashout-studio](https://github.com/funstryy/cashout-studio)** or browse the **[Cashout Studio V2 GitHub Page](https://funstryy.github.io/cashout-studio/)**.
+
+---
+
+## What's new in Cashout Studio V2
+
+- **FL Studio-style Console Mixer**: `C` current meter + `M` Master + scrollable Insert strips with vertical labels, green LED mute/enable dots, rotary Pan knobs, precision faders, **10 FX slots** (Live Web Audio + VST3), and a **built-in live EQ curve** with Compressor &amp; Reverb sends.
+- **Built-in Multiplayer**: Host or join live LAN / Radmin VPN sessions right inside the DAW with per-lane sync, peer playhead cursors, chat, 20s heartbeat keepalive, and automatic reconnect.
+- **Low-Spec PC Mode (Core Edition)**: Lean WebView2 memory limits, zero AI polling, and disabled GPU-heavy blurs/shadows so Core runs fast on 8 GB RAM and integrated graphics.
+- **Gunmetal Desktop Workstation**: Flush 1px hardware seams, 2-column Places/Content sample browser with starring &amp; audition bar, and out-of-process VST3 plugin sandboxing.
 
 ---
 
@@ -74,24 +94,6 @@ ACE-Step and YuE2 are two independent music generation engines, each with its ow
 | **Built-in DAW** | A multitrack timeline editor for assembling tracks/stems into a final mix. |
 
 The interface is fully bilingual (Russian/English, switcher in the header).
-
----
-
-## Editions
-
-One application, three installation sizes, chosen in the installer:
-
-| Edition | What it installs |
-|---|---|
-| **Core** | The DAW and multiplayer: playlist, channel rack, piano roll, mixer, plugin host, native audio engine, project library. No AI runtime. |
-| **Producer** | Core plus the existing stem separation/ensemble runtime and Treblo. |
-| **Complete** | Everything: Producer plus all existing AI tools (generation, voices, LoRA, transcription). |
-
-The edition decides which components are installed and which backend routes
-are mounted; the AI implementations themselves are identical in every
-edition. AI model weights remain separately downloaded, as before. The
-installer can add or remove editions later without touching your projects,
-samples or recordings.
 
 ---
 
