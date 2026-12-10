@@ -147,36 +147,42 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div data-menubar class="rack-strip relative z-40 flex h-6 items-center gap-0 px-1">
-    <div v-for="menu in menus()" :key="menu.id" class="relative">
-      <DawButton
-        class="h-[22px] px-2"
-        :active="open === menu.id"
-        @click="open = open === menu.id ? null : menu.id"
-        @pointerenter="onEnter(menu.id)"
-      >{{ menu.label }}</DawButton>
+  <div data-menubar class="rack-strip relative z-40 flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border px-1.5">
+    <div class="flex items-center gap-0.5">
+      <div v-for="menu in menus()" :key="menu.id" class="relative">
+        <DawButton
+          class="h-6 px-2 text-[11px]"
+          :active="open === menu.id"
+          @click="open = open === menu.id ? null : menu.id"
+          @pointerenter="onEnter(menu.id)"
+        >{{ menu.label }}</DawButton>
 
-      <div
-        v-if="open === menu.id"
-        class="card absolute left-0 top-[23px] min-w-[220px] py-1 shadow-2xl"
-      >
-        <template v-for="(item, i) in menu.items" :key="i">
-          <div v-if="item.kind === 'separator'" class="divider-engraved my-1"></div>
-          <DawButton
-            v-else
-            variant="ghost"
-            class="w-full justify-start gap-3 px-2.5"
-            :disabled="item.disabled"
-            @click="choose(item)"
-          >
-            <span class="w-3 shrink-0 text-accent1">{{ item.checked ? '✓' : '' }}</span>
-            <span class="flex-1 truncate">{{ item.label }}</span>
-            <span v-if="item.keys" class="shrink-0 text-[10px] tabular-nums text-text-faint">
-              {{ item.keys }}
-            </span>
-          </DawButton>
-        </template>
+        <div
+          v-if="open === menu.id"
+          class="card absolute left-0 top-full z-50 mt-0.5 min-w-[220px] py-1 shadow-2xl"
+        >
+          <template v-for="(item, i) in menu.items" :key="i">
+            <div v-if="item.kind === 'separator'" class="divider-engraved my-1"></div>
+            <DawButton
+              v-else
+              variant="ghost"
+              class="w-full justify-start gap-3 px-2.5"
+              :disabled="item.disabled"
+              @click="choose(item)"
+            >
+              <span class="w-3 shrink-0 text-accent1">{{ item.checked ? '✓' : '' }}</span>
+              <span class="flex-1 truncate">{{ item.label }}</span>
+              <span v-if="item.keys" class="shrink-0 text-[10px] tabular-nums text-text-faint">
+                {{ item.keys }}
+              </span>
+            </DawButton>
+          </template>
+        </div>
       </div>
+    </div>
+
+    <div class="flex items-center gap-1 overflow-x-auto">
+      <slot name="right" />
     </div>
   </div>
 </template>

@@ -1589,31 +1589,26 @@ onBeforeRouteLeave((_to, _from, next) => {
       :dock-tab="dockTab"
       :dirty="store.dirty"
       @action="onMenu"
-    />
-
-    <header class="shrink-0 space-y-1 border-b border-black bg-panel/70 px-1.5 py-1.5">
-      <!-- FL's window buttons. The shortcut is on the tooltip because that
-           is how anybody ends up learning them. -->
-      <div class="rack-strip flex flex-wrap items-center gap-1 border border-border px-1.5 py-1">
+    >
+      <template #right>
         <DawButton
           v-for="item in WINDOWS"
           :key="item.id"
-          class="gap-1.5 px-2.5 py-1 text-[11px]"
+          class="h-6 gap-1.5 px-2 text-[11px]"
           :active="openPanel === item.id"
           :title="`${t(item.label)} (${item.key})`"
           @click="showPanel(item.id)"
         >
-          <!-- The lamp says which window you are in without the button having
-               to change colour wholesale, the way a desk's bank-select row
-               works. -->
           <span
             class="led h-[4px] w-[4px]"
             :class="openPanel === item.id ? 'bg-current' : 'bg-panel-3 text-transparent'"
           ></span>
           <span class="text-[9px] text-text-faint">{{ item.key }}</span>{{ t(item.label) }}
         </DawButton>
-      </div>
+      </template>
+    </MenuBar>
 
+    <header class="shrink-0 border-b border-border bg-panel">
       <TransportBar
         :playing="store.playing"
         :recording="recorder.recording.value"
@@ -1655,15 +1650,15 @@ onBeforeRouteLeave((_to, _from, next) => {
            song away underneath you. -->
       <aside
         v-if="browserOpen"
-        class="hidden w-56 shrink-0 flex-col border-r border-black md:flex"
+        class="hidden w-56 shrink-0 flex-col border-r border-border bg-panel md:flex"
       >
         <FileBrowser @pick="onBrowserPick" />
       </aside>
 
-      <main class="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <main class="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg">
         <!-- The arrangement is the only thing here that grows. That is
              the whole point of the layout. -->
-        <div class="min-h-0 flex-1 overflow-hidden p-1.5">
+        <div class="min-h-0 flex-1 overflow-hidden">
           <template v-if="!store.loading && !loadingAudio">
           <!-- Loop range and zoom live with the playlist they act on, not on the
                transport: they are per-view settings, not per-song ones. -->
@@ -1824,7 +1819,7 @@ onBeforeRouteLeave((_to, _from, next) => {
             class="h-1 shrink-0 cursor-row-resize bg-black transition-colors hover:bg-accent1/60"
             @pointerdown="startDockResize"
           ></div>
-          <div v-show="dockTab === 'mixer'" class="flex min-h-0 flex-1 flex-col p-1.5">
+          <div v-show="dockTab === 'mixer'" class="flex min-h-0 flex-1 flex-col">
             <PanelFrame
               :collapsible="false"
               class="min-h-0 flex-1"
@@ -1861,7 +1856,7 @@ onBeforeRouteLeave((_to, _from, next) => {
             <DawNotice v-if="exportError" tone="error">{{ exportError }}</DawNotice>
             <DawNotice v-if="exportedOk" tone="success">{{ t('editor.exportedAsNewTrack') }}</DawNotice>
           </div>
-          <div v-show="dockTab === 'rack'" class="flex min-h-0 flex-1 flex-col p-1.5">
+          <div v-show="dockTab === 'rack'" class="flex min-h-0 flex-1 flex-col">
             <PanelFrame
               :collapsible="false"
               class="min-h-0 flex-1"

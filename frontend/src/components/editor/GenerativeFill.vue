@@ -14,6 +14,9 @@
  */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import DawButton from '../shared/daw/DawButton.vue'
+import DawSelect from '../shared/daw/DawSelect.vue'
+import DawNotice from '../shared/daw/DawNotice.vue'
 import * as fill from '../../audio/generativeFill'
 import type { TimelineLane } from '../../audio/timelineTypes'
 
@@ -141,82 +144,80 @@ async function generatePart() {
 </script>
 
 <template>
-  <section>
+  <section class="space-y-2.5">
     <p class="text-xs text-text-dim">{{ t('genFill.subtitle') }}</p>
 
-    <p v-if="!engineReady" class="mt-2 rounded-lg border border-status-queued/40 bg-status-queued/10 p-2 text-xs text-text-dim">
+    <DawNotice v-if="!engineReady" tone="warning">
       {{ t('genFill.engineOffline') }}
-    </p>
+    </DawNotice>
 
-    <div class="mt-3 grid gap-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-      <label class="text-xs text-text-dim">
+    <div class="grid gap-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+      <label class="text-[11px] text-text-dim">
         {{ t('genFill.track') }}
-        <select
-          v-model.number="laneIndex"
-          class="mt-1 w-full rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
-        >
-          <option v-for="(l, index) in lanes" :key="l.id" :value="index">{{ l.name }}</option>
-        </select>
+        <DawSelect
+          class="mt-1 w-full"
+          :model-value="String(laneIndex)"
+          :options="lanes.map((l, index) => ({ value: String(index), label: l.name }))"
+          @update:model-value="laneIndex = Number($event)"
+        />
       </label>
 
-      <label class="text-xs text-text-dim">
+      <label class="text-[11px] text-text-dim">
         {{ t('genFill.prompt') }}
         <input
           v-model="prompt"
           type="text"
           :placeholder="t('genFill.promptPlaceholder')"
-          class="mt-1 w-full rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
+          class="well mt-1 w-full px-2 py-1 text-xs text-text"
         />
       </label>
     </div>
 
-    <div class="mt-3 flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-1.5">
       <span
-        class="rounded px-2 py-1 text-[11px]"
-        :class="hasRange ? 'bg-accent1/15 text-text' : 'bg-panel-2 text-text-dim'"
+        class="rounded-[2px] border border-border px-2 py-1 text-[10px] tabular-nums"
+        :class="hasRange ? 'border-accent1/40 bg-accent1/10 text-text' : 'bg-panel-2 text-text-dim'"
       >
         {{ t('genFill.range') }}: {{ rangeLabel }}
       </span>
-      <button
-        type="button"
-        class="accent-gradient rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+      <DawButton
+        variant="primary"
+        class="px-2.5 py-1 text-xs"
         :disabled="!hasRange || !engineReady || !!busy"
         @click="regenerate"
       >
         {{ busy === 'fill' ? t('genFill.working') : t('genFill.regenerate') }}
-      </button>
+      </DawButton>
 
-      <span class="mx-1 h-5 w-px bg-border"></span>
+      <span class="mx-0.5 h-4 w-px bg-border"></span>
 
-      <select
-        v-model="part"
-        class="rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
-      >
-        <option v-for="option in PARTS" :key="option" :value="option">{{ option }}</option>
-      </select>
-      <button
-        type="button"
-        class="rounded-lg border border-accent1/60 bg-accent1/10 px-4 py-2 text-sm text-text disabled:opacity-40"
+      <DawSelect
+        :model-value="part"
+        :options="PARTS.map((option) => ({ value: option, label: option }))"
+        @update:model-value="part = $event"
+      />
+      <DawButton
+        class="px-2.5 py-1 text-xs"
         :disabled="!engineReady || !!busy"
         @click="generatePart"
       >
         {{ busy === 'part' ? t('genFill.working') : t('genFill.addPart') }}
-      </button>
+      </DawButton>
     </div>
 
-    <p class="mt-2 text-[11px] text-text-dim">
+    <p class="text-[11px] text-text-dim">
       {{ hasRange ? t('genFill.hintReady') : t('genFill.hintSetLoop') }}
     </p>
 
-    <div v-if="busy" class="mt-3 space-y-1">
-      <div class="h-1.5 overflow-hidden rounded-full bg-panel-2">
+    <div v-if="busy" class="space-y-1">
+      <div class="h-1.5 overflow-hidden rounded-[2px] bg-panel-2">
         <div class="accent-gradient h-full transition-all" :style="{ width: `${progress}%` }"></div>
       </div>
       <p class="text-[11px] text-text-dim">{{ stage || t('genFill.working') }} · {{ progress }}%</p>
     </div>
 
-    <p v-if="error" class="mt-2 whitespace-pre-line rounded-lg bg-status-failed/10 p-2 text-xs text-status-failed">
+    <DawNotice v-if="error" tone="error">
       {{ error }}
-    </p>
+    </DawNotice>
   </section>
 </template>

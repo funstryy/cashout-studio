@@ -551,8 +551,8 @@ defineExpose({ stop, openRoll })
     <div v-else class="overflow-x-auto">
       <div class="min-w-max">
         <!-- Step numbers, so a pattern can be talked about by position. -->
-        <div class="flex items-center border-b border-border/60 px-2 py-1">
-          <div class="w-80 shrink-0"></div>
+        <div class="flex items-center border-b border-border/60 bg-panel-2/40 px-2 py-1">
+          <div class="w-[388px] shrink-0"></div>
           <div class="flex gap-0.5">
             <span
               v-for="index in stepIndexes"
@@ -568,32 +568,32 @@ defineExpose({ stop, openRoll })
         <div
           v-for="channel in rack.channels"
           :key="channel.id"
-          class="flex items-center border-b border-border/40 px-2 py-1 last:border-b-0"
+          class="flex items-center border-b border-border/40 px-2 py-1 last:border-b-0 hover:bg-panel-2/30"
           :class="channel.enabled === false ? 'opacity-45' : ''"
         >
-          <div class="flex w-80 shrink-0 items-center gap-0.5 pr-2">
+          <div class="flex w-[388px] shrink-0 items-center gap-1 pr-2">
             <DawButton
-              class="h-4 w-5 px-0"
+              class="h-4 w-5 shrink-0 px-0"
               :active="channel.enabled !== false"
               accent="var(--color-status-done)"
               :title="t('rack.enabled')"
               @click="toggleEnabled(channel)"
             >⏻</DawButton>
             <DawButton
-              class="h-4 w-3 shrink-0 px-0"
+              class="h-4 w-2.5 shrink-0 px-0"
               :style="{ background: channel.color ?? '#24e1c0' }"
               :title="t('rack.color')"
               @click="cycleColor(channel)"
             ></DawButton>
             <DawButton
-              class="h-4 w-5 px-0"
+              class="h-4 w-5 shrink-0 px-0"
               :active="channel.settings.muted"
               accent="var(--color-status-failed)"
               :title="t('rack.mute')"
               @click="channel.settings.muted = !channel.settings.muted; changed()"
             >M</DawButton>
             <DawButton
-              class="h-4 w-5 px-0"
+              class="h-4 w-5 shrink-0 px-0"
               :active="channel.settings.solo"
               :title="t('rack.solo')"
               @click="channel.settings.solo = !channel.settings.solo; changed()"
@@ -601,7 +601,7 @@ defineExpose({ stop, openRoll })
             <input
               v-model="channel.name"
               type="text"
-              class="well min-w-0 flex-1 px-1.5 py-0.5 text-[11px] text-text"
+              class="well min-w-[96px] flex-1 px-1.5 py-0.5 text-[11px] text-text"
               @change="changed()"
             />
             <input
@@ -645,13 +645,12 @@ defineExpose({ stop, openRoll })
                       ? 'cursor-default border-accent2/70 bg-accent2/60'
                       : 'cursor-default border-border/30 bg-panel-2/20')
                   : channel.steps[index]
-                    ? 'border-accent1 bg-accent1'
-                    : isBarStart(index)
-                      ? 'border-border bg-panel-2'
-                      : isBeatStart(index)
-                        ? 'border-border/70 bg-panel-2/70'
-                        : 'border-border/40 bg-panel-2/30',
+                    ? 'border-accent1 bg-accent1 shadow-[0_0_8px_-2px_rgba(36,225,192,0.55)]'
+                    : Math.floor(index / 4) % 2 === 0
+                      ? 'border-border-strong/70 bg-panel-3/70 hover:border-accent1/40'
+                      : 'border-border/50 bg-panel-2/40 hover:border-accent1/40',
                 currentStep === index ? 'ring-1 ring-inset ring-text' : '',
+                isBarStart(index) ? 'border-l-accent2/45' : '',
               ]"
               :style="!isNoteChannel(channel) && channel.steps[index]
                 ? { opacity: String(0.35 + 0.65 * (channel.stepVelocity?.[index] ?? 1)) }

@@ -16,6 +16,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiFetch, apiJson } from '../../api/http'
 import * as tracksApi from '../../api/tracks'
+import DawButton from '../shared/daw/DawButton.vue'
+import DawSelect from '../shared/daw/DawSelect.vue'
 
 interface Band { hz: number; db: number }
 interface Analysis {
@@ -155,25 +157,23 @@ onMounted(load)
     <div class="grid gap-2 sm:grid-cols-2">
       <label class="space-y-1">
         <span class="text-[10px] uppercase tracking-wider text-text-faint">{{ t('mastering.track') }}</span>
-        <select
-          v-model.number="trackId"
-          class="w-full rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
-        >
-          <option v-for="item in wavOnly" :key="item.id" :value="item.id">{{ item.title }}</option>
-        </select>
+        <DawSelect
+          class="w-full"
+          :model-value="trackId !== null ? String(trackId) : ''"
+          :options="wavOnly.map((item) => ({ value: String(item.id), label: item.title }))"
+          @update:model-value="trackId = $event ? Number($event) : null"
+        />
       </label>
 
       <label class="space-y-1">
         <span class="text-[10px] uppercase tracking-wider text-text-faint">{{ t('mastering.target') }}</span>
-        <select
-          v-model="target"
+        <DawSelect
+          class="w-full"
           :disabled="!!referenceId"
-          class="w-full rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text disabled:opacity-40"
-        >
-          <option v-for="preset in targets" :key="preset.name" :value="preset.name">
-            {{ preset.name }} ({{ preset.lufs }} LUFS)
-          </option>
-        </select>
+          :model-value="target"
+          :options="targets.map((preset) => ({ value: preset.name, label: `${preset.name} (${preset.lufs} LUFS)` }))"
+          @update:model-value="target = $event"
+        />
       </label>
     </div>
 
@@ -181,29 +181,30 @@ onMounted(load)
       <span class="text-[10px] uppercase tracking-wider text-text-faint">
         {{ t('mastering.reference') }}
       </span>
-      <select
-        v-model.number="referenceId"
-        class="w-full rounded border border-border bg-panel-2 px-2 py-1.5 text-xs text-text"
-      >
-        <option :value="null">{{ t('mastering.noReference') }}</option>
-        <option v-for="item in wavOnly" :key="item.id" :value="item.id">{{ item.title }}</option>
-      </select>
+      <DawSelect
+        class="w-full"
+        :model-value="referenceId !== null ? String(referenceId) : ''"
+        :options="[
+          { value: '', label: t('mastering.noReference') },
+          ...wavOnly.map((item) => ({ value: String(item.id), label: item.title })),
+        ]"
+        @update:model-value="referenceId = $event ? Number($event) : null"
+      />
       <span class="block text-[10px] text-text-faint">{{ t('mastering.referenceHint') }}</span>
     </label>
 
     <div class="flex flex-wrap gap-1.5">
-      <button
-        type="button"
-        class="rounded border border-border px-3 py-1.5 text-xs text-text-dim hover:text-text disabled:opacity-40"
+      <DawButton
+        class="px-3 py-1 text-xs"
         :disabled="busy || !trackId"
         @click="analyse"
-      >{{ t('mastering.analyse') }}</button>
-      <button
-        type="button"
-        class="accent-gradient rounded px-3 py-1.5 text-xs disabled:opacity-40"
+      >{{ t('mastering.analyse') }}</DawButton>
+      <DawButton
+        variant="primary"
+        class="px-3 py-1 text-xs"
         :disabled="busy || !trackId"
         @click="master"
-      >{{ busy ? t('mastering.working') : t('mastering.master') }}</button>
+      >{{ busy ? t('mastering.working') : t('mastering.master') }}</DawButton>
     </div>
 
     <!-- Measurements -->

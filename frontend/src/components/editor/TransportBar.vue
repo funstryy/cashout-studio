@@ -77,7 +77,7 @@ const clock = computed(() => {
   <!-- The transport is the face of the machine, so it is built as one: a
        brushed strip with keys standing proud of it and the clock recessed
        into a well. Everything here was a flat rounded rectangle before. -->
-  <div class="rack-strip flex flex-wrap items-center gap-2 border border-border px-2 py-1.5">
+  <div class="rack-strip flex flex-wrap items-center gap-2 px-2 py-1.5">
     <!-- Transport -->
     <div class="flex items-center gap-1">
       <DawButton

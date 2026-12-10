@@ -138,19 +138,25 @@ inputs, 13 px base type.
 
 ## 6. What remains (prioritized)
 
-1. **Out-of-process plugin isolation** - not implemented. Today a plugin
-   exception during load is caught by SEH, but the plugin still runs in the
-   engine process. LYNX's `PluginSandbox` (JUCE) is the design reference only.
-   This is the biggest open engineering item (root spec §18.3, §9).
-2. **pureLimit / Thorus ignore host parameter changes** - they enumerate and
-   receive `IParameterChanges` (changeBlocks > 0) but their DSP output does
-   not react in an offline render. Needs plugin-level investigation; do not
-   claim a fix without a passing acceptance run.
+1. **Out-of-process plugin isolation** - **IMPLEMENTED & VERIFIED** (`ab6d583`,
+   `engine/src/vst_sandbox.cpp`, `scripts/test_vst3_sandbox.py`): `VstInsert::load`
+   launches `cashout_engine.exe --vst-worker` via shared memory + Windows events.
+   Crash survival (`0xc0000005` in worker -> parent survives, outputs silence,
+   reloads fresh worker) and `trueBalance.vst3` load exception isolation verified.
+2. **pureLimit / Thorus ignore host parameter changes** - **INVESTIGATED**: both
+   receive `IParameterChanges` (`changeBlocks > 0`) and return
+   `lastProcessResult == 0` (`kResultOk`) with valid `ProcessContext` tempo/timeSig.
+   `pureLimit` outputs silence (`0.00000` RMS) and `Thorus` passes dry audio
+   (`0.23246` RMS) untouched even on `Bypass`/`Trim` — plugin-side DSP bypass/mute
+   (likely unlicensed/iLok state), not a host delivery bug.
 3. **LYNX engine technology beyond FLP/VST3** - the reuse inventory
    (`docs/LYNX_SOURCE_REUSE_INVENTORY.md`) lists scheduler, built-in
    instruments/effects as "not implemented". Large, optional.
 4. **End-to-end workflows A-H** from the finishing directive on a populated
-   project (deep interaction QA in the real app).
+   project (`verify_offline.py` 9/9 passed; browser QA on `/editor/5` verified
+   Channel Rack `kick` + steps, Piano Roll, Mixer, Project Settings `128 BPM`,
+   save & reload persistence with zero console errors; minor layout notes:
+   Channel Rack name/delete overlap at 1174px and File menu top item clip).
 5. **Clean-machine installer test**.
 
 Blocked, needs the owner / hardware / payload:

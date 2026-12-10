@@ -31,7 +31,10 @@ const { selectModel } = useModelSwitch()
 const { t } = useI18n()
 
 const COLLAPSE_KEY = 'cashout_sidebar_collapsed'
-const collapsed = ref(readCollapsed())
+const userCollapsed = ref(readCollapsed())
+const dawExpanded = ref(false)
+const isDawRoute = computed(() => route.path.startsWith('/editor'))
+const collapsed = computed(() => (isDawRoute.value ? !dawExpanded.value : userCollapsed.value))
 const preferencesOpen = ref(false)
 
 function readCollapsed(): boolean {
@@ -43,9 +46,13 @@ function readCollapsed(): boolean {
 }
 
 function toggleCollapsed() {
-  collapsed.value = !collapsed.value
+  if (isDawRoute.value) {
+    dawExpanded.value = !dawExpanded.value
+    return
+  }
+  userCollapsed.value = !userCollapsed.value
   try {
-    localStorage.setItem(COLLAPSE_KEY, collapsed.value ? '1' : '0')
+    localStorage.setItem(COLLAPSE_KEY, userCollapsed.value ? '1' : '0')
   } catch {
     // Private browsing - it just won't be remembered.
   }

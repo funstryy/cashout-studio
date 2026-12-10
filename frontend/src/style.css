@@ -26,15 +26,13 @@
  * it would just read as "the app".
  */
 @theme {
-  /* Surfaces: a near-black with blue in it, not neutral grey. Each step up
-     is roughly +4% lightness, which is enough to separate a panel from its
-     background without a border doing all the work. */
-  --color-bg: #070a0f;
-  --color-panel: #0d131b;
-  --color-panel-2: #131b25;
-  --color-panel-3: #1a2430;
-  --color-border: #1f2b38;
-  --color-border-strong: #2b3a4a;
+  /* Surfaces: deep obsidian workstation canvas with crisp 1px modular steps. */
+  --color-bg: #05080c;
+  --color-panel: #0a0f16;
+  --color-panel-2: #101720;
+  --color-panel-3: #16202c;
+  --color-border: #1b2533;
+  --color-border-strong: #283649;
 
   --color-text: #e6edf3;
   --color-text-dim: #8296ab;
