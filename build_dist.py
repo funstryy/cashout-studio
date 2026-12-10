@@ -135,6 +135,7 @@ def build_app_exe(console: bool) -> None:
     # analysis alone would miss.
     # --collect-all webview: pywebview loads its platform backend by name at
     # runtime and ships the WebView2 interop DLLs as package data.
+    icon_file = FRONTEND_DIR / "public" / "cashout-studio-logo.ico"
     args = [
         python, "-m", "PyInstaller",
         "--name", DIST_NAME,
@@ -142,6 +143,7 @@ def build_app_exe(console: bool) -> None:
         "--noconfirm",
         "--clean",
         "--console" if console else "--windowed",
+        *(["--icon", str(icon_file)] if icon_file.is_file() else []),
         "--distpath", str(PYINSTALLER_DISTPATH),
         "--workpath", str(PYINSTALLER_WORKPATH),
         "--specpath", str(PYINSTALLER_WORKPATH),
@@ -204,6 +206,21 @@ def collect_native_engine() -> None:
         if candidate.is_file():
             shutil.copy2(candidate, DIST_DIR / "cashout_engine.exe")
             print(f"[ok] {candidate.name} -> {DIST_DIR / 'cashout_engine.exe'}")
+            # Bundle MinGW/LLVM C++ runtime DLLs so cashout_engine.exe starts on any Windows PC.
+            dll_dirs = [
+                candidate.parent,
+                Path(r"C:\Users\lucyn\Desktop\PalaceLab\Tools\llvm-mingw\bin"),
+            ]
+            clang_path = shutil.which("clang++")
+            if clang_path:
+                dll_dirs.append(Path(clang_path).parent)
+            for dll_name in ("libc++.dll", "libunwind.dll", "libwinpthread-1.dll"):
+                for dll_dir in dll_dirs:
+                    dll_src = dll_dir / dll_name
+                    if dll_src.is_file():
+                        shutil.copy2(dll_src, DIST_DIR / dll_name)
+                        print(f"[ok] {dll_name} -> {DIST_DIR / dll_name}")
+                        break
             return
     print("[skip] engine not built - run engine/build.ps1 to include it.")
     print("       Without it the DAW's Audio engine panel offers nothing to start.")

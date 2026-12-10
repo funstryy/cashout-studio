@@ -36,9 +36,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir={#OutputDir}
 OutputBaseFilename=CashoutStudio-{#AppVersion}-{#Edition}
-; No SetupIconFile: the app has no .ico yet, and SetupIconFile only accepts
-; one (pointing it at the .exe fails with "resource update error"). The
-; uninstall entry can take the exe directly and pull the icon out of it.
+SetupIconFile=..\frontend\public\cashout-studio-logo.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2/max
 SolidCompression=yes

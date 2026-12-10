@@ -62,7 +62,7 @@ One application, **three download editions** so you only install what your machi
 
 - **FL Studio-style Console Mixer**: `C` current meter + `M` Master + scrollable Insert strips with vertical labels, green LED mute/enable dots, rotary Pan knobs, precision faders, **10 FX slots** (Live Web Audio + VST3), and a **built-in live EQ curve** with Compressor &amp; Reverb sends.
 - **Built-in Multiplayer**: Host or join live LAN / Radmin VPN sessions right inside the DAW with per-lane sync, peer playhead cursors, chat, 20s heartbeat keepalive, and automatic reconnect.
-- **Low-Spec PC Mode (Core Edition)**: Lean WebView2 memory limits, zero AI polling, and disabled GPU-heavy blurs/shadows so Core runs fast on 8 GB RAM and integrated graphics.
+- **Alijah Mode (Core Edition)**: Lean WebView2 memory limits, zero AI polling, and disabled GPU-heavy blurs/shadows so Core runs fast on 8 GB RAM and integrated graphics (`i3-7100U` / `Intel HD 620`).
 - **Gunmetal Desktop Workstation**: Flush 1px hardware seams, 2-column Places/Content sample browser with starring &amp; audition bar, and out-of-process VST3 plugin sandboxing.
 
 ---
