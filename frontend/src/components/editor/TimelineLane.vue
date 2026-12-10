@@ -140,29 +140,45 @@ function cycleColor(): void {
 </script>
 
 <template>
-  <div class="group/lane flex border-b border-border/70">
-    <!-- Compact Pro DAW track header -->
-    <div class="relative flex h-[74px] w-56 shrink-0 flex-col justify-center gap-1 border-r border-border bg-panel pl-2.5 pr-2 transition-colors group-hover/lane:bg-panel-2/40">
-      <!-- Left-edge track colour bar (click to cycle) -->
+  <div class="group/lane flex flex-row-reverse border-b border-border/70">
+    <!-- Ableton-style RIGHT-side Track Header -->
+    <div class="relative flex h-[74px] w-60 shrink-0 flex-col justify-center gap-1 border-l border-border bg-panel-2/85 pl-2.5 pr-3 transition-colors group-hover/lane:bg-panel-3/60">
+      <!-- Right-edge track colour bar (click to cycle) -->
       <button
         type="button"
-        class="absolute bottom-1 left-0.5 top-1 w-1 rounded-full transition-transform hover:scale-x-125"
+        class="absolute bottom-1 right-0.5 top-1 w-1 rounded-full transition-transform hover:scale-x-125"
         :style="{ background: laneColor }"
         :title="t('timeline.trackColor')"
         @click="cycleColor"
       ></button>
 
       <div class="flex items-center gap-1">
-        <span v-if="index != null" class="shrink-0 text-[9px] font-bold tabular-nums text-text-faint">{{ String(index + 1).padStart(2, '0') }}</span>
+        <!-- Ableton-style numbered Track Activator (amber/aqua when active, dim when muted) -->
+        <DawButton
+          size="xs"
+          class="h-4 min-w-[20px] px-1 font-bold tabular-nums"
+          :active="!muted"
+          accent="#f5b942"
+          :title="t('channelStrip.muteTitle')"
+          @click="muted = !muted"
+        >{{ index != null ? index + 1 : '•' }}</DawButton>
         <input
           :value="lane.name"
           :placeholder="t('timeline.trackNamePlaceholder')"
-          class="min-w-0 flex-1 rounded-sm bg-transparent px-1 py-0.5 text-[11px] font-medium text-text outline-none transition-colors hover:bg-panel-2/60 focus:bg-bg focus:ring-1 focus:ring-accent1/40"
+          class="min-w-0 flex-1 rounded-sm bg-transparent px-1 py-0.5 text-[11px] font-medium text-text outline-none transition-colors hover:bg-panel/60 focus:bg-bg focus:ring-1 focus:ring-accent1/40"
           @input="emit('rename', ($event.target as HTMLInputElement).value)"
         />
         <DawButton
           size="xs"
-          class="px-1 text-[9px] font-semibold"
+          class="h-4 px-1 text-[9px] font-semibold"
+          :active="solo"
+          accent="var(--color-accent2)"
+          :title="t('channelStrip.soloTitle')"
+          @click="solo = !solo"
+        >S</DawButton>
+        <DawButton
+          size="xs"
+          class="h-4 px-1 text-[9px] font-semibold"
           :active="applied.length > 0"
           :title="t('plugins.insert')"
           @click="emit('openPlugins')"
@@ -170,39 +186,11 @@ function cycleColor(): void {
         <DawButton
           size="xs"
           variant="ghost"
-          class="px-1 text-[11px] leading-none"
+          class="h-4 px-1 text-[11px] leading-none"
           :active="menuOpen"
           :title="t('timeline.moreTitle')"
           @click="menuOpen = !menuOpen"
         >&#8943;</DawButton>
-      </div>
-
-      <div class="flex items-center gap-1">
-        <DawButton
-          size="xs"
-          class="w-[18px] px-0 font-semibold"
-          :active="muted"
-          accent="var(--color-status-failed)"
-          :title="t('channelStrip.muteTitle')"
-          @click="muted = !muted"
-        >M</DawButton>
-        <DawButton
-          size="xs"
-          class="w-[18px] px-0 font-semibold"
-          :active="solo"
-          accent="var(--color-status-queued)"
-          :title="t('channelStrip.soloTitle')"
-          @click="solo = !solo"
-        >S</DawButton>
-        <input
-          v-model.number="volume"
-          type="range" min="0" max="1.5" step="0.01"
-          class="min-w-0 flex-1"
-          :title="t('channelStrip.volume', { value: Math.round(volume * 100) })"
-        />
-        <span class="readout-dim w-8 shrink-0 text-right text-[9px]">
-          {{ Math.round(volume * 100) }}%
-        </span>
       </div>
 
       <div class="flex items-center gap-1.5">
@@ -217,15 +205,26 @@ function cycleColor(): void {
           accent="var(--color-accent2)"
           :title="t('channelStrip.pan', { value: pan.toFixed(2) })"
         />
-        <span class="shrink-0 text-[8px] font-semibold uppercase tracking-wider text-text-faint">PAN</span>
+        <input
+          v-model.number="volume"
+          type="range" min="0" max="1.5" step="0.01"
+          class="min-w-0 flex-1"
+          :title="t('channelStrip.volume', { value: Math.round(volume * 100) })"
+        />
+        <span class="readout-dim w-8 shrink-0 text-right text-[9px]">
+          {{ Math.round(volume * 100) }}%
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1.5">
         <!-- Continuous channel level meter -->
-        <div class="meter-well h-[6px] min-w-0 flex-1">
+        <div class="meter-well h-[5px] min-w-0 flex-1">
           <div
             class="meter-fill transition-all duration-75 ease-out"
             :style="{
               width: `${Math.min(100, Math.round((level?.peak ?? 0) * 100))}%`,
-              background: level?.clipping ? 'var(--color-status-failed)' : laneColor,
-              color: level?.clipping ? 'var(--color-status-failed)' : laneColor,
+              background: level?.clipping ? 'var(--color-meter-clip)' : 'var(--color-meter-low)',
+              color: level?.clipping ? 'var(--color-meter-clip)' : 'var(--color-meter-low)',
             }"
           />
         </div>
@@ -234,7 +233,7 @@ function cycleColor(): void {
       <!-- Track overflow popover -->
       <div
         v-if="menuOpen"
-        class="absolute left-1 top-[72px] z-30 max-h-[60vh] w-64 space-y-1.5 overflow-y-auto rounded-lg border border-border-strong bg-panel p-2 shadow-2xl"
+        class="absolute right-1 top-[72px] z-30 max-h-[60vh] w-64 space-y-1.5 overflow-y-auto rounded-lg border border-border-strong bg-panel p-2 shadow-2xl"
       >
         <ChannelStrip
           :model-value="lane.settings"

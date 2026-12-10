@@ -1658,10 +1658,10 @@ onBeforeRouteLeave((_to, _from, next) => {
 
     <div class="flex min-h-0 flex-1 gap-1 bg-bg p-1">
 
-      <!-- Browser. Ableton-style modular left pane. -->
+      <!-- Browser. Ableton-style 2-column left pane. -->
       <aside
         v-if="browserOpen"
-        class="hidden w-56 shrink-0 flex-col overflow-hidden rounded-md border border-border bg-panel md:flex"
+        class="hidden w-72 shrink-0 flex-col overflow-hidden rounded-md border border-border bg-panel md:flex"
       >
         <FileBrowser @pick="onBrowserPick" />
       </aside>
@@ -1714,17 +1714,17 @@ onBeforeRouteLeave((_to, _from, next) => {
 
           <div class="relative overflow-x-auto bg-bg/60" @wheel="onTimelineWheel">
             <div class="relative">
-              <!-- Full-height arrangement playhead across all tracks -->
+              <!-- Full-height arrangement playhead across all tracks (timeline starts at x=0 on left) -->
               <div
                 class="pointer-events-none absolute bottom-0 top-7 z-20 w-px bg-status-failed/85 shadow-[0_0_6px_rgba(229,56,59,0.55)]"
-                :style="{ left: (224 + store.playheadSec * store.project.pxPerSecond) + 'px' }"
+                :style="{ left: (store.playheadSec * store.project.pxPerSecond) + 'px' }"
               ></div>
 
-              <!-- Arrangement time ruler -->
-              <div class="flex border-b border-border bg-panel-2">
-                <div class="flex w-56 shrink-0 items-center justify-between border-r border-border px-2.5 text-[9px] font-semibold uppercase tracking-wider text-text-faint">
-                  <span>Tracks</span>
-                  <span>Time</span>
+              <!-- Arrangement time ruler (timeline on left, track headers on RIGHT like Ableton Live) -->
+              <div class="flex flex-row-reverse border-b border-border bg-panel-2">
+                <div class="flex w-60 shrink-0 items-center justify-between border-l border-border px-2.5 text-[9px] font-semibold uppercase tracking-wider text-text-faint">
+                  <span>Track</span>
+                  <span>Activ / S / FX</span>
                 </div>
                 <div
                   class="relative h-7 flex-1 cursor-pointer"

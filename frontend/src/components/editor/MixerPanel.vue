@@ -242,91 +242,30 @@ function setSidechain(slot: number, value: string): void {
 </script>
 
 <template>
-  <section class="overflow-hidden bg-panel">
-    <div class="flex h-full">
-      <!-- Console Strips -->
+  <section class="flex h-full flex-col overflow-hidden bg-panel">
+    <!-- Upper Console Strips (Tracks on left, Master pinned on RIGHT like Ableton Live) -->
+    <div class="flex min-h-0 flex-1">
       <div class="flex min-w-0 flex-1 gap-px overflow-x-auto bg-border">
-        <!-- Master strip -->
-        <div
-          class="flex w-[92px] shrink-0 cursor-pointer flex-col items-center gap-1.5 px-2 py-2 transition-colors"
-          :class="selected == null ? 'bg-panel-3' : 'bg-panel hover:bg-panel-2'"
-          @click="emit('select', null)"
-        >
-          <div class="h-1 w-full rounded-full bg-accent1"></div>
-          <div class="flex w-full items-center justify-between">
-            <span class="rounded bg-accent1/15 px-1 text-[9px] font-bold text-accent1">M</span>
-            <span class="truncate text-[10px] font-semibold text-text">{{ t('dawMixer.master') }}</span>
-          </div>
-
-          <!-- Strip DSP badges -->
-          <div class="flex w-full items-center justify-center gap-1">
-            <span
-              class="rounded px-1 text-[8px] font-semibold"
-              :class="hasEq(master.eq) ? 'bg-accent2/20 text-accent2' : 'bg-bg/50 text-text-faint/50'"
-            >EQ</span>
-            <span
-              class="rounded px-1 text-[8px] font-semibold"
-              :class="(master.comp?.ratio ?? 1) > 1.05 ? 'bg-accent3/20 text-accent3' : 'bg-bg/50 text-text-faint/50'"
-            >CMP</span>
-            <span
-              class="rounded px-1 text-[8px] font-semibold"
-              :class="(master.reverb?.mix ?? 0) > 0.01 ? 'bg-accent1/20 text-accent1' : 'bg-bg/50 text-text-faint/50'"
-            >REV</span>
-          </div>
-
-          <!-- Fader + dB Scale + Tri-Color Meter -->
-          <div class="flex flex-1 items-stretch gap-1 py-0.5">
-            <div class="flex flex-col justify-between py-1 text-right text-[7px] tabular-nums text-text-faint/75 select-none">
-              <span>+3</span>
-              <span>0</span>
-              <span>-6</span>
-              <span>-12</span>
-              <span>-24</span>
-              <span>-∞</span>
-            </div>
-            <input
-              :value="gainToFader(master.volume)"
-              type="range" min="0" max="1" step="0.005"
-              class="mixer-fader"
-              :title="`${dbLabel(master.volume)} dB (double-click: 0 dB)`"
-              @dblclick.stop="emit('updateMaster', { ...master, volume: 1 })"
-              @input="setMasterVolume(Number(($event.target as HTMLInputElement).value))"
-            />
-            <div class="mixer-meter relative h-28 w-2.5 overflow-hidden">
-              <div
-                class="mixer-meter-fill absolute bottom-0 w-full transition-[height] duration-75"
-                :class="masterLevel.clipping ? 'clipping' : ''"
-                :style="{ height: `${meterHeight(masterLevel.peak)}%` }"
-              ></div>
-            </div>
-          </div>
-
-          <span class="w-full rounded border border-border bg-bg/80 py-0.5 text-center text-[9px] font-semibold tabular-nums text-text">
-            {{ dbLabel(master.volume) }} dB
-          </span>
-        </div>
-
         <!-- Track strips -->
         <div
           v-for="(lane, index) in lanes"
           :key="lane.id"
-          class="flex w-[88px] shrink-0 cursor-pointer flex-col items-center gap-1.5 px-2 py-2 transition-colors"
+          class="flex w-[86px] shrink-0 cursor-pointer flex-col items-center gap-1 px-1.5 py-1.5 transition-colors"
           :class="selected === index ? 'bg-panel-3' : 'bg-panel hover:bg-panel-2'"
           @click="emit('select', index)"
         >
+          <!-- Colored track header pill -->
           <div
-            class="h-1 w-full rounded-full"
+            class="flex w-full items-center gap-1 rounded-sm px-1.5 py-0.5 text-bg"
             :style="{ background: lane.color ?? 'var(--color-accent2)' }"
-          ></div>
-          <div class="flex w-full items-center gap-1">
-            <span class="shrink-0 text-[9px] font-bold tabular-nums text-text-faint">{{ String(index + 1).padStart(2, '0') }}</span>
-            <span class="min-w-0 flex-1 truncate text-[10px] font-medium text-text" :title="lane.name">
+          >
+            <span class="min-w-0 flex-1 truncate text-[10px] font-bold" :title="lane.name">
               {{ lane.name }}
             </span>
           </div>
 
-          <!-- Rotary Pan Knob -->
-          <div class="flex w-full items-center justify-center py-0.5" @click.stop>
+          <!-- Rotary Pan + Reverb Send side by side -->
+          <div class="flex w-full items-center justify-around py-0.5" @click.stop>
             <DawKnob
               :model-value="lane.settings.pan"
               :min="-1"
@@ -334,33 +273,29 @@ function setSidechain(slot: number, value: string): void {
               :step="0.02"
               :default-value="0"
               bipolar
-              :size="28"
+              :size="24"
               accent="var(--color-accent2)"
               :value-text="panLabel(lane.settings.pan)"
-              :title="`${t('dawMixer.pan')} ${panLabel(lane.settings.pan)} (double-click: C)`"
+              :title="`${t('dawMixer.pan')} ${panLabel(lane.settings.pan)}`"
               @update:model-value="setLanePan(index, $event)"
             />
-          </div>
-
-          <!-- Strip DSP badges -->
-          <div class="flex w-full items-center justify-center gap-1">
-            <span
-              class="rounded px-1 text-[8px] font-semibold"
-              :class="hasEq(lane.settings.eq) ? 'bg-accent2/20 text-accent2' : 'bg-bg/50 text-text-faint/50'"
-            >EQ</span>
-            <span
-              class="rounded px-1 text-[8px] font-semibold"
-              :class="(lane.settings.comp?.ratio ?? 1) > 1.05 ? 'bg-accent3/20 text-accent3' : 'bg-bg/50 text-text-faint/50'"
-            >CMP</span>
-            <span
-              class="rounded px-1 text-[8px] font-semibold"
-              :class="(lane.settings.reverb?.mix ?? 0) > 0.01 ? 'bg-accent1/20 text-accent1' : 'bg-bg/50 text-text-faint/50'"
-            >REV</span>
+            <DawKnob
+              :model-value="lane.settings.reverb?.mix ?? 0"
+              :min="0"
+              :max="1"
+              :step="0.01"
+              :default-value="0"
+              :size="24"
+              accent="var(--color-accent1)"
+              :value-text="`${Math.round((lane.settings.reverb?.mix ?? 0) * 100)}%`"
+              title="Reverb Send"
+              @update:model-value="(v) => emit('updateLane', { index, settings: { ...lane.settings, reverb: { mix: v } } })"
+            />
           </div>
 
           <!-- Fader + dB scale + Tri-Color Meter -->
           <div class="flex flex-1 items-stretch gap-1 py-0.5">
-            <div class="flex flex-col justify-between py-1 text-right text-[7px] tabular-nums text-text-faint/75 select-none">
+            <div class="flex select-none flex-col justify-between py-1 text-right text-[7px] tabular-nums text-text-faint/75">
               <span>+3</span>
               <span>0</span>
               <span>-6</span>
@@ -377,7 +312,7 @@ function setSidechain(slot: number, value: string): void {
               @dblclick.stop="emit('updateLane', { index, settings: { ...lane.settings, volume: 1 } })"
               @input="setLaneVolume(index, Number(($event.target as HTMLInputElement).value))"
             />
-            <div class="mixer-meter relative h-28 w-2.5 overflow-hidden">
+            <div class="mixer-meter relative h-24 w-2.5 overflow-hidden">
               <div
                 class="mixer-meter-fill absolute bottom-0 w-full transition-[height] duration-75"
                 :class="laneLevels[index]?.clipping ? 'clipping' : ''"
@@ -386,50 +321,105 @@ function setSidechain(slot: number, value: string): void {
             </div>
           </div>
 
+          <!-- Ableton-style Activator [1] + Solo [S] -->
           <div class="flex w-full gap-1">
             <DawButton
               size="xs"
-              class="flex-1 px-0 font-semibold"
-              :active="lane.settings.muted"
-              accent="var(--color-status-failed)"
+              class="flex-1 px-0 font-bold tabular-nums"
+              :active="!lane.settings.muted"
+              accent="#f5b942"
               @click.stop="toggle(index, 'muted')"
-            >M</DawButton>
+            >{{ index + 1 }}</DawButton>
             <DawButton
               size="xs"
               class="flex-1 px-0 font-semibold"
-              accent="var(--color-status-queued)"
+              accent="var(--color-accent2)"
               :active="lane.settings.solo"
               @click.stop="toggle(index, 'solo')"
             >S</DawButton>
           </div>
           <span class="w-full rounded border border-border bg-bg/80 py-0.5 text-center text-[9px] tabular-nums text-text-dim">
-            {{ dbLabel(lane.settings.volume) }} dB
+            {{ dbLabel(lane.settings.volume) }}
+          </span>
+        </div>
+
+        <!-- Spacer so Master stays pinned on the right -->
+        <div class="min-w-0 flex-1 bg-bg/40"></div>
+
+        <!-- Master strip pinned on RIGHT (like Ableton Live) -->
+        <div
+          class="flex w-[92px] shrink-0 cursor-pointer flex-col items-center gap-1 border-l border-border px-2 py-1.5 transition-colors"
+          :class="selected == null ? 'bg-panel-3' : 'bg-panel hover:bg-panel-2'"
+          @click="emit('select', null)"
+        >
+          <div class="flex w-full items-center justify-center rounded-sm bg-accent1 px-1.5 py-0.5 text-bg">
+            <span class="truncate text-[10px] font-bold">{{ t('dawMixer.master') }}</span>
+          </div>
+
+          <div class="flex w-full items-center justify-center gap-1 py-0.5">
+            <span
+              class="rounded px-1 text-[8px] font-semibold"
+              :class="hasEq(master.eq) ? 'bg-accent2/20 text-accent2' : 'bg-bg/50 text-text-faint/50'"
+            >EQ</span>
+            <span
+              class="rounded px-1 text-[8px] font-semibold"
+              :class="(master.comp?.ratio ?? 1) > 1.05 ? 'bg-accent3/20 text-accent3' : 'bg-bg/50 text-text-faint/50'"
+            >CMP</span>
+          </div>
+
+          <div class="flex flex-1 items-stretch gap-1 py-0.5">
+            <div class="flex select-none flex-col justify-between py-1 text-right text-[7px] tabular-nums text-text-faint/75">
+              <span>+3</span>
+              <span>0</span>
+              <span>-6</span>
+              <span>-12</span>
+              <span>-24</span>
+              <span>-∞</span>
+            </div>
+            <input
+              :value="gainToFader(master.volume)"
+              type="range" min="0" max="1" step="0.005"
+              class="mixer-fader"
+              :title="`${dbLabel(master.volume)} dB (double-click: 0 dB)`"
+              @dblclick.stop="emit('updateMaster', { ...master, volume: 1 })"
+              @input="setMasterVolume(Number(($event.target as HTMLInputElement).value))"
+            />
+            <div class="mixer-meter relative h-24 w-2.5 overflow-hidden">
+              <div
+                class="mixer-meter-fill absolute bottom-0 w-full transition-[height] duration-75"
+                :class="masterLevel.clipping ? 'clipping' : ''"
+                :style="{ height: `${meterHeight(masterLevel.peak)}%` }"
+              ></div>
+            </div>
+          </div>
+
+          <span class="w-full rounded border border-border bg-bg/80 py-0.5 text-center text-[9px] font-semibold tabular-nums text-text">
+            {{ dbLabel(master.volume) }} dB
           </span>
         </div>
       </div>
 
-      <!-- Right-side Channel Inspector (Rotary DSP Rack + Insert Slots) -->
-      <div class="flex w-[340px] shrink-0 flex-col border-l border-border bg-panel-2/70">
-        <!-- Selected channel header + tab bar -->
-        <div class="flex items-center justify-between border-b border-border bg-panel-3/60 px-2.5 py-1.5">
-          <span class="truncate text-[11px] font-semibold text-text">
-            {{ selectedLane ? `${String((selected ?? 0) + 1).padStart(2, '0')} · ${selectedLane.name}` : t('dawMixer.master') }}
+      <!-- Right-side Horizontal-feel Device Chain & Insert Rack -->
+      <div class="flex w-[420px] shrink-0 flex-col border-l border-border bg-panel-2/75">
+        <div class="flex items-center justify-between border-b border-border bg-panel-3/60 px-2.5 py-1">
+          <span class="truncate text-[10px] font-semibold text-text">
+            {{ selectedLane ? `${String((selected ?? 0) + 1).padStart(2, '0')} · ${selectedLane.name}` : t('dawMixer.master') }} — Device Chain
           </span>
           <div class="flex items-center gap-0.5 rounded bg-bg p-0.5">
-            <DawButton size="xs" :active="inspectorTab === 'dsp'" @click="inspectorTab = 'dsp'">EQ / DYN</DawButton>
+            <DawButton size="xs" :active="inspectorTab === 'dsp'" @click="inspectorTab = 'dsp'">Devices</DawButton>
             <DawButton size="xs" :active="inspectorTab === 'inserts'" @click="inspectorTab = 'inserts'">{{ t('dawMixer.inserts') }}</DawButton>
           </div>
         </div>
 
-        <!-- Tab 1: Rotary Channel Strip DSP (zero-scroll hardware layout) -->
-        <div v-if="inspectorTab === 'dsp'" class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
-          <!-- 3-Band EQ -->
-          <div class="rounded-md border border-border bg-panel p-2">
-            <div class="mb-2 flex items-center justify-between">
-              <span class="text-[9px] font-semibold uppercase tracking-wider text-accent2">3-Band EQ</span>
-              <DawButton variant="ghost" size="xs" @click="resetEq">Reset</DawButton>
+        <!-- Horizontal Device Modules side-by-side (Ableton Device View style) -->
+        <div v-if="inspectorTab === 'dsp'" class="flex min-h-0 flex-1 items-stretch gap-1.5 overflow-x-auto p-2">
+          <!-- Device 1: 3-Band EQ -->
+          <div class="flex shrink-0 flex-col justify-between rounded border border-border bg-panel p-2">
+            <div class="flex items-center justify-between gap-2 border-b border-border/60 pb-1">
+              <span class="text-[9px] font-bold uppercase tracking-wider text-accent2">EQ Three</span>
+              <DawButton variant="ghost" size="xs" class="px-1 text-[8px]" @click="resetEq">Reset</DawButton>
             </div>
-            <div class="grid grid-cols-3 gap-2 justify-items-center">
+            <div class="flex items-center gap-2.5 pt-1.5">
               <DawKnob
                 v-for="band in (['low', 'mid', 'high'] as const)"
                 :key="band"
@@ -439,58 +429,63 @@ function setSidechain(slot: number, value: string): void {
                 :step="0.5"
                 :default-value="0"
                 bipolar
-                :size="36"
+                :size="32"
                 accent="var(--color-accent2)"
                 :label="band"
-                :value-text="`${(activeChannelDsp.eq?.[band] ?? 0) > 0 ? '+' : ''}${(activeChannelDsp.eq?.[band] ?? 0).toFixed(1)} dB`"
+                :value-text="`${(activeChannelDsp.eq?.[band] ?? 0) > 0 ? '+' : ''}${(activeChannelDsp.eq?.[band] ?? 0).toFixed(1)}`"
                 @update:model-value="updateEq(band, $event)"
               />
             </div>
           </div>
 
-          <!-- Dynamics + Reverb Send side by side -->
-          <div class="grid grid-cols-2 gap-2">
-            <div class="rounded-md border border-border bg-panel p-2">
-              <span class="mb-2 block text-[9px] font-semibold uppercase tracking-wider text-accent3">Compressor</span>
-              <div class="grid grid-cols-2 gap-1 justify-items-center">
-                <DawKnob
-                  :model-value="activeChannelDsp.comp?.threshold ?? -24"
-                  :min="-60"
-                  :max="0"
-                  :step="1"
-                  :default-value="-24"
-                  :size="34"
-                  accent="var(--color-accent3)"
-                  label="Thresh"
-                  :value-text="`${Math.round(activeChannelDsp.comp?.threshold ?? -24)} dB`"
-                  @update:model-value="updateComp('threshold', $event)"
-                />
-                <DawKnob
-                  :model-value="activeChannelDsp.comp?.ratio ?? 1"
-                  :min="1"
-                  :max="20"
-                  :step="0.5"
-                  :default-value="1"
-                  :size="34"
-                  accent="var(--color-accent3)"
-                  label="Ratio"
-                  :value-text="`${(activeChannelDsp.comp?.ratio ?? 1).toFixed(1)}:1`"
-                  @update:model-value="updateComp('ratio', $event)"
-                />
-              </div>
+          <!-- Device 2: Compressor -->
+          <div class="flex shrink-0 flex-col justify-between rounded border border-border bg-panel p-2">
+            <div class="border-b border-border/60 pb-1">
+              <span class="text-[9px] font-bold uppercase tracking-wider text-accent3">Compressor</span>
             </div>
+            <div class="flex items-center gap-2.5 pt-1.5">
+              <DawKnob
+                :model-value="activeChannelDsp.comp?.threshold ?? -24"
+                :min="-60"
+                :max="0"
+                :step="1"
+                :default-value="-24"
+                :size="32"
+                accent="var(--color-accent3)"
+                label="Thresh"
+                :value-text="`${Math.round(activeChannelDsp.comp?.threshold ?? -24)} dB`"
+                @update:model-value="updateComp('threshold', $event)"
+              />
+              <DawKnob
+                :model-value="activeChannelDsp.comp?.ratio ?? 1"
+                :min="1"
+                :max="20"
+                :step="0.5"
+                :default-value="1"
+                :size="32"
+                accent="var(--color-accent3)"
+                label="Ratio"
+                :value-text="`${(activeChannelDsp.comp?.ratio ?? 1).toFixed(1)}:1`"
+                @update:model-value="updateComp('ratio', $event)"
+              />
+            </div>
+          </div>
 
-            <div class="rounded-md border border-border bg-panel p-2 flex flex-col items-center">
-              <span class="mb-2 self-start text-[9px] font-semibold uppercase tracking-wider text-accent1">Reverb</span>
+          <!-- Device 3: Reverb -->
+          <div class="flex shrink-0 flex-col justify-between rounded border border-border bg-panel p-2">
+            <div class="border-b border-border/60 pb-1">
+              <span class="text-[9px] font-bold uppercase tracking-wider text-accent1">Reverb</span>
+            </div>
+            <div class="flex items-center justify-center pt-1.5">
               <DawKnob
                 :model-value="activeChannelDsp.reverb?.mix ?? 0"
                 :min="0"
                 :max="1"
                 :step="0.01"
                 :default-value="0"
-                :size="34"
+                :size="32"
                 accent="var(--color-accent1)"
-                label="Send"
+                label="Dry/Wet"
                 :value-text="`${Math.round((activeChannelDsp.reverb?.mix ?? 0) * 100)}%`"
                 @update:model-value="updateReverb($event)"
               />
