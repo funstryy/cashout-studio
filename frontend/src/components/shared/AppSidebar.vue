@@ -1,38 +1,23 @@
 <script setup lang="ts">
-/**
- * The persistent left rail.
- *
- * Replaces the old top bar, which had run out of room: seven destinations,
- * two engine chips and a language picker were wrapping onto a second line on
- * a 1280px window and stealing vertical space from the timeline - the one
- * part of a DAW that can never have enough of it. A vertical rail costs
- * width, which this layout has, instead of height, which it does not.
- *
- * Collapsible to icons, remembered per machine. Anyone working on a laptop
- * with the mixer open will collapse it within a day, and having to do that on
- * every launch would be its own small insult.
- */
-import { computed, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { useOrchestratorStore } from '../../stores/orchestrator'
-import { MODEL_LABELS, useModelSwitch } from '../../composables/useModelSwitch'
 import { setLocale, currentLocale, type LocaleCode } from '../../i18n'
-import type { ModelId, ModelRuntimeStatus } from '../../types'
 
-const orchestrator = useOrchestratorStore()
 const route = useRoute()
-const { selectModel } = useModelSwitch()
 const { t } = useI18n()
 
 const COLLAPSE_KEY = 'cashout_sidebar_collapsed'
-const collapsed = ref(readCollapsed())
+const THEME_KEY = 'yartlab_cashout_v3_theme'
 
-function readCollapsed(): boolean {
+const collapsed = ref(readStorage(COLLAPSE_KEY) === '1')
+const activeTheme = ref(readStorage(THEME_KEY) || 'ocean')
+
+function readStorage(key: string): string | null {
   try {
-    return localStorage.getItem(COLLAPSE_KEY) === '1'
+    return localStorage.getItem(key)
   } catch {
-    return false
+    return null
   }
 }
 
@@ -41,86 +26,91 @@ function toggleCollapsed() {
   try {
     localStorage.setItem(COLLAPSE_KEY, collapsed.value ? '1' : '0')
   } catch {
-    // Private browsing - it just won't be remembered.
+    // ignore
   }
 }
 
-/** Inline SVG rather than an icon package: this app ships offline, and a
- *  webfont or a 400-icon dependency for eight glyphs is not a trade worth
- *  making. Each is a single path on a 24-unit grid. */
+interface ThemeDef {
+  id: string
+  label: string
+  bg: string
+  panel: string
+  accent1: string
+  accent2: string
+}
+
+const THEMES: ThemeDef[] = [
+  { id: 'ocean', label: 'YartLab Ocean', bg: '#020B1F', panel: '#08205A', accent1: '#1FD8EE', accent2: '#38BDF8' },
+  { id: 'cashout', label: 'Cashout Classic', bg: '#0b0e14', panel: '#141923', accent1: '#22d3ee', accent2: '#a855f7' },
+  { id: 'grape', label: 'Grape Studio', bg: '#0b051a', panel: '#1e1044', accent1: '#c084fc', accent2: '#e879f9' },
+  { id: 'forest', label: 'Forest Desk', bg: '#04140c', panel: '#0d3621', accent1: '#34d399', accent2: '#2dd4bf' },
+  { id: 'ember', label: 'Ember Tape', bg: '#160703', panel: '#3d150a', accent1: '#fb923c', accent2: '#f59e0b' },
+]
+
+function applyTheme(id: string) {
+  activeTheme.value = id
+  const th = THEMES.find((x) => x.id === id) ?? THEMES[0]
+  const root = document.documentElement
+  root.style.setProperty('--color-bg', th.bg)
+  root.style.setProperty('--color-panel', th.panel)
+  root.style.setProperty('--color-accent1', th.accent1)
+  root.style.setProperty('--color-accent2', th.accent2)
+  try {
+    localStorage.setItem(THEME_KEY, th.id)
+  } catch {
+    // ignore
+  }
+}
+
+onMounted(() => {
+  applyTheme(activeTheme.value)
+})
+
 interface NavItem {
   to: string
-  key: string
+  label: string
   path: string
   match: string
 }
 
 const NAV: NavItem[] = [
-  { to: '/', key: 'nav.home', match: '^/$',
-    path: 'M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z' },
-  { to: '/editor', key: 'nav.daw', match: '^/editor',
-    path: 'M4 6h2v12H4zm4 3h2v6H8zm4-5h2v16h-2zm4 4h2v8h-2zm4 3h2v2h-2z' },
-  { to: '/stable-audio', key: 'nav.beats', match: '^/stable-audio',
-    path: 'M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-7-7zm0 4a5 5 0 1 0 5 5h-2a3 3 0 1 1-3-3z' },
-  { to: '/treblo', key: 'nav.treblo', match: '^/treblo',
-    path: 'M12 3v10.55A4 4 0 1 0 14 17V7h4V3z' },
-  { to: '/ace-step', key: 'nav.generate', match: '^/ace-step$',
-    path: 'm12 2 2.2 5.6L20 9.8l-5.8 2.2L12 18l-2.2-6L4 9.8l5.8-2.2z' },
-  { to: '/ace-step/lora', key: 'nav.lora', match: '^/ace-step/lora',
-    path: 'M4 19h16v2H4zm2-4h3v3H6zm5-5h3v8h-3zm5-6h3v14h-3z' },
-  { to: '/voices', key: 'nav.voices', match: '^/voices',
-    path: 'M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z' },
-  { to: '/separation', key: 'nav.separation', match: '^/separation',
-    path: 'M3 5h18v2H3zm0 6h8v2H3zm10 0h8v2h-8zM3 17h18v2H3z' },
+  {
+    to: '/',
+    label: 'Library & Home',
+    match: '^/$',
+    path: 'M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  },
+  {
+    to: '/editor',
+    label: 'Studio DAW',
+    match: '^/editor$',
+    path: 'M4 6h2v12H4zm4 3h2v6H8zm4-5h2v16h-2zm4 4h2v8h-2zm4 3h2v2h-2z',
+  },
+  {
+    to: '/editor/new',
+    label: 'New Project',
+    match: '^/editor/new',
+    path: 'M12 5v14M5 12h14',
+  },
 ]
 
-/* Help and About are navigation too, but not of the same kind: they are
-   about the program rather than places you work. They sit below the rule
-   with the engine lamps, where you look when something is wrong rather
-   than when you are trying to get somewhere. */
 const META_NAV: NavItem[] = [
-  { to: '/help', key: 'nav.help', match: '^/help',
-    path: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm.9 15h-1.8v-1.8h1.8zm1.9-6.9-.8.8c-.6.6-1 1.1-1 2.1h-1.8v-.5c0-.7.4-1.4 1-2l1.1-1.2a1.8 1.8 0 1 0-3.1-1.3H8.4a3.6 3.6 0 1 1 6.4 2.1z' },
-  { to: '/about', key: 'nav.about', match: '^/about',
-    path: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z' },
+  {
+    to: '/help',
+    label: 'Help & Shortcuts',
+    match: '^/help',
+    path: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm.9 15h-1.8v-1.8h1.8zm1.9-6.9-.8.8c-.6.6-1 1.1-1 2.1h-1.8v-.5c0-.7.4-1.4 1-2l1.1-1.2a1.8 1.8 0 1 0-3.1-1.3H8.4a3.6 3.6 0 1 1 6.4 2.1z',
+  },
+  {
+    to: '/about',
+    label: 'About v3.0.0',
+    match: '^/about',
+    path: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z',
+  },
 ]
-
-const MODEL_IDS: ModelId[] = ['ace_step', 'yue2']
 
 function isActive(item: NavItem): boolean {
   return new RegExp(item.match).test(route.path)
-}
-
-function statusOf(id: ModelId): ModelRuntimeStatus {
-  return orchestrator.statuses[id]?.status ?? 'stopped'
-}
-
-const LED_CLASSES: Record<ModelRuntimeStatus, string> = {
-  // Both a background and a text colour: `.led` draws its glow from
-  // currentColor, so an LED given only a fill is a flat dot again.
-  stopped: 'bg-[#0c1219] text-transparent',
-  starting: 'bg-status-queued text-status-queued breathe',
-  running: 'bg-status-done text-status-done',
-  stopping: 'bg-status-queued text-status-queued breathe',
-  error: 'bg-status-failed text-status-failed',
-}
-
-const STATUS_LABEL_KEYS: Record<ModelRuntimeStatus, string> = {
-  stopped: 'modelStatus.stopped',
-  starting: 'modelStatus.starting',
-  running: 'modelStatus.running',
-  stopping: 'modelStatus.stopping',
-  error: 'modelStatus.error',
-}
-
-const anyRunning = computed(() => MODEL_IDS.some((id) => statusOf(id) === 'running'))
-
-async function onSelect(id: ModelId) {
-  try {
-    await selectModel(id)
-  } catch {
-    // orchestrator.switchError holds the message; the engines block shows it.
-  }
 }
 
 const LOCALES: { code: LocaleCode; label: string }[] = [
@@ -134,10 +124,6 @@ function onLocaleChange(e: Event) {
 </script>
 
 <template>
-  <!-- The side cheek of the desk. It was a floating glass panel, which is
-       the one element on screen that most has to look like part of the
-       chassis: everything else is mounted in it. Brushed vertically, with a
-       hard machined edge where the work surface begins. -->
   <aside
     class="sidebar-rail sticky top-0 z-40 flex h-svh shrink-0 flex-col transition-[width] duration-200"
     :class="collapsed ? 'w-14' : 'w-52'"
@@ -146,52 +132,72 @@ function onLocaleChange(e: Event) {
     <router-link
       to="/"
       class="rack-strip flex shrink-0 items-center gap-2.5 px-2.5 py-2.5 text-text"
-      :title="collapsed ? 'Cashout Studio' : undefined"
+      :title="collapsed ? 'YartLab · Cashout Studio 3.0.0' : undefined"
     >
-      <img src="/cashout-studio-logo.svg" alt="" class="h-7 w-7 shrink-0 rounded-sm" />
+      <img src="/yartlab-mark.png" alt="YartLab" class="h-7 w-7 shrink-0 rounded-sm object-contain" />
       <span v-if="!collapsed" class="flex min-w-0 flex-col leading-tight">
-        <!-- Badged rather than titled. A maker's plate on a console is set
-             small, in caps, and spaced out; that is the one place a brand
-             name belongs on a piece of equipment. -->
-        <span class="engraved truncate text-[11px] font-semibold uppercase">Cashout Studio</span>
+        <span class="engraved truncate text-[12px] font-bold uppercase tracking-wide">
+          Yart<span style="color: var(--color-accent1)">Lab</span>
+        </span>
         <span class="truncate text-[9px] uppercase tracking-[0.08em] text-text-faint">
-          {{ t('header.tagline') }}
+          Cashout Studio 3.0.0
         </span>
       </span>
     </router-link>
 
-    <!-- Destinations -->
-    <nav class="mt-1.5 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-1.5">
+    <!-- Clean DAW Destinations (no heavy local AI tabs) -->
+    <nav class="mt-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1.5">
       <router-link
         v-for="item in NAV"
         :key="item.to"
         :to="item.to"
-        :title="collapsed ? t(item.key) : undefined"
+        :title="collapsed ? item.label : undefined"
         class="nav-slot group relative flex items-center gap-2.5 px-2.5 py-1.5 text-[13px]"
         :class="isActive(item) ? 'nav-slot-on text-text' : 'text-text-dim hover:text-text'"
       >
-        <!-- The active marker is a bar on the rail edge, not a filled pill:
-             at this density a solid block on every hover is visual noise.
-             Lit rather than painted, so it speaks the same indicator
-             language as the engine lamps below it. -->
         <span
           v-if="isActive(item)"
           class="absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 bg-accent1"
           style="box-shadow: 0 0 6px var(--color-accent1)"
         ></span>
         <svg viewBox="0 0 24 24" class="h-[18px] w-[18px] shrink-0" aria-hidden="true">
-          <path :d="item.path" :fill="isActive(item) ? 'var(--color-accent1)' : 'currentColor'" />
+          <path
+            :d="item.path"
+            :fill="item.to === '/editor/new' ? 'none' : (isActive(item) ? 'var(--color-accent1)' : 'currentColor')"
+            :stroke="item.to === '/editor/new' ? (isActive(item) ? 'var(--color-accent1)' : 'currentColor') : 'none'"
+            stroke-width="2.2"
+            stroke-linecap="round"
+          />
         </svg>
-        <span v-if="!collapsed" class="truncate">{{ t(item.key) }}</span>
+        <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
       </router-link>
     </nav>
+
+    <!-- Theme Switcher (WitAnE-inspired palettes + Cashout Classic) -->
+    <div v-if="!collapsed" class="divider-engraved px-2 py-2 space-y-1.5">
+      <p class="engraved px-1 text-[9px] font-semibold uppercase text-text-faint">Studio Theme</p>
+      <div class="grid grid-cols-5 gap-1">
+        <button
+          v-for="th in THEMES"
+          :key="th.id"
+          type="button"
+          :title="th.label"
+          class="h-5 rounded border transition cursor-pointer"
+          :style="{
+            background: `linear-gradient(135deg, ${th.panel} 55%, ${th.accent1} 55%)`,
+            borderColor: activeTheme === th.id ? '#ffffff' : 'rgba(255,255,255,0.2)',
+          }"
+          @click="applyTheme(th.id)"
+        />
+      </div>
+    </div>
 
     <div class="divider-engraved flex flex-col gap-px px-1.5 pt-1.5">
       <router-link
         v-for="item in META_NAV"
         :key="item.to"
         :to="item.to"
-        :title="collapsed ? t(item.key) : undefined"
+        :title="collapsed ? item.label : undefined"
         class="nav-slot relative flex items-center gap-2.5 px-2.5 py-1 text-[12px]"
         :class="isActive(item) ? 'nav-slot-on text-text' : 'text-text-dim hover:text-text'"
       >
@@ -203,42 +209,8 @@ function onLocaleChange(e: Event) {
         <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" aria-hidden="true">
           <path :d="item.path" :fill="isActive(item) ? 'var(--color-accent1)' : 'currentColor'" />
         </svg>
-        <span v-if="!collapsed" class="truncate">{{ t(item.key) }}</span>
+        <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
       </router-link>
-    </div>
-
-    <!-- Engines. Kept at the bottom because it is status, not navigation -
-         you check it when something is wrong, not to get somewhere. -->
-    <div class="divider-engraved mt-2 px-1.5 py-2">
-      <p v-if="!collapsed" class="engraved px-1.5 pb-1.5 text-[9px] font-semibold uppercase text-text-faint">
-        {{ t('nav.engines') }}
-      </p>
-      <button
-        v-for="id in MODEL_IDS"
-        :key="id"
-        type="button"
-        class="nav-slot flex w-full items-center gap-2.5 px-2.5 py-1 text-left text-[11px] text-text-dim hover:text-text"
-        :title="`${MODEL_LABELS[id]} · ${t(STATUS_LABEL_KEYS[statusOf(id)])}`"
-        @click="onSelect(id)"
-      >
-        <span class="led h-[6px] w-[6px] shrink-0" :class="LED_CLASSES[statusOf(id)]"></span>
-        <span v-if="!collapsed" class="min-w-0 flex-1 truncate">{{ MODEL_LABELS[id] }}</span>
-        <span v-if="!collapsed" class="shrink-0 text-[10px] text-text-faint">
-          {{ t(STATUS_LABEL_KEYS[statusOf(id)]) }}
-        </span>
-      </button>
-      <p
-        v-if="!collapsed && !anyRunning"
-        class="px-1.5 pt-1 text-[10px] leading-snug text-text-faint"
-      >
-        {{ t('nav.noEngine') }}
-      </p>
-      <!-- One server hosts several models, which is not obvious from a
-           single row - and someone hunting for YuE2 should not have to
-           guess that "Audio engine" is where it lives. -->
-      <p v-if="!collapsed" class="px-1.5 pt-1 text-[10px] leading-snug text-text-faint">
-        {{ t('nav.engineHosts') }}
-      </p>
     </div>
 
     <!-- Footer -->
@@ -273,12 +245,6 @@ function onLocaleChange(e: Event) {
 </template>
 
 <style scoped>
-/*
- * The rail is brushed along its length, which is the axis the metal would
- * have been drawn in, and lit from the left so it turns away from the work
- * surface. The right edge is two lines - black, then a hairline of white -
- * which is the join between the cheek and the panel it carries.
- */
 .sidebar-rail {
   background:
     linear-gradient(90deg,
@@ -291,11 +257,6 @@ function onLocaleChange(e: Event) {
     2px 0 8px -4px rgba(0, 0, 0, 0.9);
 }
 
-/*
- * A nav row is a legend slot: nothing until you touch it, then a shallow
- * recess. The selected one stays recessed and lit, because on hardware the
- * thing you have chosen is the thing that is pressed in.
- */
 .nav-slot {
   border-radius: var(--radius);
   transition: background 0.1s ease, box-shadow 0.1s ease, color 0.1s ease;
@@ -309,8 +270,8 @@ function onLocaleChange(e: Event) {
 .nav-slot-on {
   background:
     linear-gradient(180deg,
-      color-mix(in oklab, var(--color-accent1) 11%, #050a10) 0%,
-      color-mix(in oklab, var(--color-accent1) 5%, #050a10) 100%);
+      color-mix(in oklab, var(--color-accent1) 14%, #050a10) 0%,
+      color-mix(in oklab, var(--color-accent1) 6%, #050a10) 100%);
   box-shadow:
     inset 0 1px 3px rgba(0, 0, 0, 0.8),
     inset 0 -1px 0 rgba(255, 255, 255, 0.05);

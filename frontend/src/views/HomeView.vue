@@ -57,12 +57,12 @@ interface QuickAction {
 const QUICK_ACTIONS: QuickAction[] = [
   { key: 'home.actionNewProject', to: '/editor/new', accent: 'var(--color-accent1)',
     path: 'M12 5v14M5 12h14' },
-  { key: 'home.actionBeat', to: '/stable-audio', accent: 'var(--color-accent2)',
-    path: 'M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-7-7z' },
-  { key: 'home.actionVoice', to: '/ace-step/lora', accent: '#a78bfa',
-    path: 'M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z' },
-  { key: 'home.actionSeparate', to: '/separation', accent: '#f0b429',
-    path: 'M3 5h18v2H3zm0 6h8v2H3zm10 0h8v2h-8zM3 17h18v2H3z' },
+  { key: 'nav.daw', to: '/editor', accent: 'var(--color-accent2)',
+    path: 'M4 6h2v12H4zm4 3h2v6H8zm4-5h2v16h-2zm4 4h2v8h-2zm4 3h2v2h-2z' },
+  { key: 'nav.help', to: '/help', accent: '#a78bfa',
+    path: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm.9 15h-1.8v-1.8h1.8zm1.9-6.9-.8.8c-.6.6-1 1.1-1 2.1h-1.8v-.5c0-.7.4-1.4 1-2l1.1-1.2a1.8 1.8 0 1 0-3.1-1.3H8.4a3.6 3.6 0 1 1 6.4 2.1z' },
+  { key: 'nav.about', to: '/about', accent: '#34d399',
+    path: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z' },
 ]
 
 function bytes(value: number | null | undefined): string {
